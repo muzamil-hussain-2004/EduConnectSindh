@@ -169,7 +169,7 @@ function ProfileForm({ profile }: { profile?: TutorProfile }) {
           checked={draft.isPublished}
           onChange={(e) => set('isPublished', e.target.checked)}
         />
-        Publish my profile so students can find me
+        Publish my profile (visible to students after verification)
       </label>
       <Button type="submit" loading={isLoading}>
         Save profile
@@ -188,7 +188,9 @@ export function TutorProfilePage() {
           isError || !data
             ? 'Create your profile to start receiving requests.'
             : data.isPublished
-              ? 'Your profile is live.'
+              ? data.verificationStatus === 'VERIFIED'
+                ? 'Your profile is live.'
+                : 'Your profile will be visible after verification.'
               : 'Your profile is a draft and not visible to students.'
         }
       />

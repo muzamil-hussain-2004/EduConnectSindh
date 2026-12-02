@@ -1,9 +1,8 @@
 import { FileText, Image as ImageIcon, Presentation } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { store } from '@/app/store';
-import { env } from '@/config/env';
 import type { LessonMaterial } from '@/features/courses/coursesApi';
 import { cn } from '@/lib/cn';
+import { fetchWithReauth } from '@/services/api/fetchWithReauth';
 
 /** Material files need the access token, so they are fetched and shown from a blob URL. */
 function useMaterialBlob(courseId: string, lessonId: string, material: LessonMaterial) {
@@ -12,10 +11,7 @@ function useMaterialBlob(courseId: string, lessonId: string, material: LessonMat
     let objectUrl: string | undefined;
     let cancelled = false;
     setState({});
-    fetch(`${env.apiUrl}/courses/${courseId}/lessons/${lessonId}/materials/${material.id}/file`, {
-      headers: { Authorization: `Bearer ${store.getState().auth.accessToken ?? ''}` },
-      credentials: 'include',
-    })
+    fetchWithReauth(`/courses/${courseId}/lessons/${lessonId}/materials/${material.id}/file`)
       .then(async (res) => {
         if (!res.ok) throw new Error('failed');
         const blob = await res.blob();

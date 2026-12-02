@@ -47,6 +47,13 @@ async function createTutor(
       ...profile,
     });
   tutors[key] = { token, tutorId: res.body.data.tutor.id, userId: reg.body.data.user.id };
+  if (key !== 'unverified') {
+    await prisma.tutorProfile.update({
+      where: { userId: reg.body.data.user.id },
+      data: { verificationStatus: 'VERIFIED' },
+    });
+    await searchCache.invalidate();
+  }
 }
 
 const search = (params: Record<string, string | number | boolean> = {}) =>
@@ -75,6 +82,7 @@ beforeAll(async () => {
     areaIds: [areas[1]?.id],
   });
   await createTutor('draft', { isPublished: false });
+  await createTutor('unverified', {});
 });
 
 afterAll(async () => {
@@ -157,10 +165,18 @@ describe('GET /api/v1/tutors (search)', () => {
   });
 });
 
-describe('search only shows verified tutors when asked, and reacts to changes', () => {
-  it('verifiedOnly hides unverified tutors', async () => {
-    const res = await search({ verifiedOnly: true });
-    expect(ids(res)).not.toContain(tutors.cheap?.tutorId);
+describe('search shows only verified tutors and reacts to changes', () => {
+  it('hides unverified tutors with and without the legacy verifiedOnly filter', async () => {
+    const variants: Record<string, string | number | boolean>[] = [
+      {},
+      { verifiedOnly: true },
+      { verifiedOnly: false },
+    ];
+    for (const params of variants) {
+      const res = await search(params);
+      expect(ids(res)).not.toContain(tutors.unverified?.tutorId);
+      expect(ids(res)).toContain(tutors.cheap?.tutorId);
+    }
   });
 
   it('hides a suspended tutor immediately (cache is invalidated)', async () => {

@@ -30,6 +30,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    ports:
+      - '127.0.0.1:5000:5000'
     environment:
       NODE_ENV: development
       PORT: 5000

@@ -1,9 +1,25 @@
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { authenticate, authorize } from '../../src/middlewares/auth.middleware';
 import { errorHandler } from '../../src/middlewares/error.middleware';
 import { signAccessToken } from '../../src/shared/utils/token';
+
+vi.mock('../../src/modules/users/users.repository', () => ({
+  usersRepository: {
+    findAuthById: (id: string) => {
+      switch (id) {
+        case 'STUDENT':
+        case 'PARENT':
+        case 'TUTOR':
+        case 'ADMIN':
+          return Promise.resolve({ role: id, status: 'ACTIVE' });
+        default:
+          return Promise.resolve(null);
+      }
+    },
+  },
+}));
 
 const app = express();
 app.get('/admin-only', authenticate, authorize('ADMIN'), (_req, res) => {
@@ -15,7 +31,7 @@ app.get('/tutor-or-admin', authenticate, authorize('TUTOR', 'ADMIN'), (_req, res
 app.use(errorHandler);
 
 const tokenFor = (role: 'STUDENT' | 'PARENT' | 'TUTOR' | 'ADMIN') =>
-  `Bearer ${signAccessToken({ id: 'user-1', role })}`;
+  `Bearer ${signAccessToken({ id: role, role })}`;
 
 describe('role-based access control', () => {
   it('returns 401 without a token', async () => {

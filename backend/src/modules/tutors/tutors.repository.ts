@@ -12,7 +12,11 @@ export type TutorProfileWithRelations = Prisma.TutorProfileGetPayload<{ include:
 export const tutorsRepository = {
   findByUserId: (userId: string) => prisma.tutorProfile.findUnique({ where: { userId }, include }),
 
-  findById: (id: string) => prisma.tutorProfile.findUnique({ where: { id }, include }),
+  findPublicById: (id: string) =>
+    prisma.tutorProfile.findFirst({
+      where: { id, isPublished: true, verificationStatus: 'VERIFIED', user: { status: 'ACTIVE' } },
+      include,
+    }),
 
   countSubjects: (ids: string[]) => prisma.subject.count({ where: { id: { in: ids } } }),
 

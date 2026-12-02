@@ -19,8 +19,8 @@ export type RequestWithRelations = Prisma.TutorRequestGetPayload<{ include: type
 
 export const requestsRepository = {
   findTutor: (id: string) =>
-    prisma.tutorProfile.findUnique({
-      where: { id },
+    prisma.tutorProfile.findFirst({
+      where: { id, isPublished: true, verificationStatus: 'VERIFIED', user: { status: 'ACTIVE' } },
       select: {
         id: true,
         isPublished: true,

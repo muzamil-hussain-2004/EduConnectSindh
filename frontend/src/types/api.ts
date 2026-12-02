@@ -7,7 +7,6 @@ export interface User {
   phone: string | null;
   role: Role;
   status: string;
-  emailVerified: boolean;
   avatarUrl?: string | null;
   createdAt: string;
 }

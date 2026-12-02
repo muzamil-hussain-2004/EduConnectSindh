@@ -42,7 +42,6 @@ model User {
   phone         String?
   role          Role
   status        UserStatus      @default(ACTIVE)
-  emailVerified Boolean         @default(false)
   avatarFile    String? // stored name of the public profile picture, if any
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -235,7 +234,7 @@ model Course {
   title          String
   description    String
   level          CourseLevel    @default(BEGINNER)
-  price          Int            @default(0) // PKR, 0 = free. Online payment is out of scope for now.
+  price          Int            @default(0) // PKR, 0 = free. Paid enrollment awaits payment integration.
   status         CourseStatus   @default(DRAFT)
   lessons        Lesson[]
   enrollments    Enrollment[]

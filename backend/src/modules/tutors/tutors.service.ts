@@ -59,10 +59,10 @@ export const tutorsService = {
     return toTutorDto(saved);
   },
 
-  // Public: unpublished profiles look like they do not exist.
+  // Public: only active, published and verified profiles are visible.
   async getPublic(id: string) {
-    const profile = await tutorsRepository.findById(id);
-    if (!profile || !profile.isPublished) throw AppError.notFound('Tutor not found');
+    const profile = await tutorsRepository.findPublicById(id);
+    if (!profile) throw AppError.notFound('Tutor not found');
     return toTutorDto(profile);
   },
 };

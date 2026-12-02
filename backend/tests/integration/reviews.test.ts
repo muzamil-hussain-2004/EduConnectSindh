@@ -45,6 +45,11 @@ async function createTutor() {
       isPublished: true,
     });
   tutor.tutorId = res.body.data.tutor.id;
+  await prisma.tutorProfile.update({
+    where: { userId: tutor.id },
+    data: { verificationStatus: 'VERIFIED' },
+  });
+  await searchCache.invalidate();
   return tutor;
 }
 
@@ -152,6 +157,54 @@ describe('reviews', () => {
     expect(list.body.data[0].authorName).toBeDefined();
   });
 
+  it('keeps the rating accurate when reviews are written concurrently', async () => {
+    const tutor = await createTutor();
+    const a = await studentWithAccepted(tutor);
+    const b = await studentWithAccepted(tutor);
+    let releaseLock = () => {};
+    let signalLocked = () => {};
+    const locked = new Promise<void>((resolve) => {
+      signalLocked = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    const blocker = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM tutor_profiles WHERE id = ${tutor.tutorId} FOR NO KEY UPDATE`;
+        signalLocked();
+        await release;
+      },
+      { timeout: 10000 },
+    );
+    await locked;
+    const writes = Promise.all([
+      review(a, tutor, { rating: 5, comment: 'Excellent and helpful lessons.' }),
+      review(b, tutor, { rating: 1, comment: 'Lessons were not helpful to me.' }),
+    ]);
+
+    let waiting = 0;
+    try {
+      for (let i = 0; i < 50 && waiting < 2; i++) {
+        const [result] = await prisma.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS count FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%tutor_profiles%' AND pid <> pg_backend_pid()
+        `;
+        waiting = result?.count ?? 0;
+        if (waiting < 2) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      releaseLock();
+      await blocker;
+    }
+
+    const results = await writes;
+    expect(waiting).toBeGreaterThanOrEqual(2);
+    expect(results.map((result) => result.status)).toEqual([200, 200]);
+    expect(await ratingOf(tutor)).toEqual({ ratingAvg: 3, ratingCount: 2 });
+  }, 15000);
+
   it('lets the author delete, and recalculates', async () => {
     const tutor = await createTutor();
     const a = await studentWithAccepted(tutor);
@@ -210,7 +263,9 @@ describe('reviews', () => {
     expect(
       (
         await request(app)
-          .post(`/api/v1/reviews/${abusiveId.replace(/.$/, '0')}/hide`)
+          .post(
+            `/api/v1/reviews/${abusiveId.replace(/.$/, abusiveId.endsWith('0') ? '1' : '0')}/hide`,
+          )
           .set('Authorization', auth(admin.token))
       ).status,
     ).toBe(404);

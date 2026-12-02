@@ -201,6 +201,11 @@ describe('PATCH /api/v1/users/:id/status (admin)', () => {
     expect(suspend.status).toBe(200);
     expect(suspend.body.data.user.status).toBe('SUSPENDED');
 
+    const existingAccess = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', bearer(user.token));
+    expect(existingAccess.status).toBe(401);
+
     const login = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: user.email, password: 'Secret123' });

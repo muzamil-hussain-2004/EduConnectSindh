@@ -16,10 +16,10 @@ function buildWhere(q: SearchTutorsQuery): Prisma.TutorProfileWhereInput {
   if (q.maxRate !== undefined) rate.lte = q.maxRate;
 
   return {
-    // Only published tutors whose account is active are ever searchable.
+    // Only active, published and verified tutors are searchable.
     isPublished: true,
     user: { status: 'ACTIVE' },
-    ...(q.verifiedOnly ? { verificationStatus: 'VERIFIED' } : {}),
+    verificationStatus: 'VERIFIED',
     ...(q.mode ? { teachingMode: { in: [q.mode, 'BOTH'] } } : {}),
     ...(Object.keys(rate).length > 0 ? { hourlyRate: rate } : {}),
     ...(q.minExperience !== undefined ? { experienceYears: { gte: q.minExperience } } : {}),

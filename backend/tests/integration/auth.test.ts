@@ -43,6 +43,7 @@ describe('POST /api/v1/auth/register', () => {
       status: 'ACTIVE',
     });
     expect(res.body.data.user.passwordHash).toBeUndefined();
+    expect(res.body.data.user.emailVerified).toBeUndefined();
     expect(res.body.data.refreshToken).toBeUndefined();
 
     const cookie = refreshCookieOf(res);

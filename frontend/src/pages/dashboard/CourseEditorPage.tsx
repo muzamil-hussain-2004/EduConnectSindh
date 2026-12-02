@@ -101,6 +101,9 @@ function CourseForm({ course }: { course?: CourseManage }) {
           error={errors.price}
         />
       </div>
+      <p className="text-sm text-muted">
+        Payments are not implemented yet, so students cannot enroll in paid courses.
+      </p>
       <Button type="submit" loading={creating || updating}>
         {course ? 'Save changes' : 'Create draft'}
       </Button>

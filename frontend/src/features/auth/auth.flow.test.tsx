@@ -55,7 +55,6 @@ describe('route guards', () => {
           phone: null,
           role: 'STUDENT',
           status: 'ACTIVE',
-          emailVerified: false,
           createdAt: '',
         },
       }),

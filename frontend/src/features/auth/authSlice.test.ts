@@ -9,7 +9,6 @@ const user: User = {
   phone: null,
   role: 'STUDENT',
   status: 'ACTIVE',
-  emailVerified: false,
   createdAt: '',
 };
 

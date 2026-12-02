@@ -48,6 +48,11 @@ async function createTutor(profile: Record<string, unknown> = {}) {
       ...profile,
     });
   tutor.tutorId = res.body.data.tutor.id;
+  await prisma.tutorProfile.update({
+    where: { userId: tutor.id },
+    data: { verificationStatus: 'VERIFIED' },
+  });
+  await searchCache.invalidate();
   return tutor;
 }
 
@@ -169,13 +174,51 @@ describe('tutor requests', () => {
     expect((await send(student, { tutorId: tutor.tutorId })).status).toBe(201);
   });
 
-  it('does not allow requests to unpublished or suspended tutors', async () => {
+  it('does not allow requests to unpublished, unverified or suspended tutors', async () => {
     const draft = await createTutor({ isPublished: false });
+    const unverified = await createTutor();
+    await prisma.tutorProfile.update({
+      where: { userId: unverified.id },
+      data: { verificationStatus: 'UNVERIFIED' },
+    });
     const suspended = await createTutor();
     await prisma.user.update({ where: { id: suspended.id }, data: { status: 'SUSPENDED' } });
     const student = await register('STUDENT');
     expect((await send(student, { tutorId: draft.tutorId })).status).toBe(404);
+    expect((await send(student, { tutorId: unverified.tutorId })).status).toBe(404);
     expect((await send(student, { tutorId: suspended.tutorId })).status).toBe(404);
+  });
+
+  it('hides unverified tutors from recommendations, shortlist and reviews', async () => {
+    const tutor = await createTutor();
+    const student = await register('STUDENT');
+    await request(app)
+      .put(`/api/v1/shortlist/${tutor.tutorId}`)
+      .set('Authorization', auth(student.token));
+    await prisma.tutorProfile.update({
+      where: { userId: tutor.id },
+      data: { verificationStatus: 'UNVERIFIED' },
+    });
+    await searchCache.invalidate();
+
+    const recommended = await request(app)
+      .get('/api/v1/tutors/recommended')
+      .query({ subjectId: subjects[0]?.id, limit: 20 });
+    expect(
+      recommended.body.data.map((item: { tutor: { id: string } }) => item.tutor.id),
+    ).not.toContain(tutor.tutorId);
+    const shortlist = await request(app)
+      .get('/api/v1/shortlist')
+      .set('Authorization', auth(student.token));
+    expect(shortlist.body.data).toHaveLength(0);
+    expect(
+      (
+        await request(app)
+          .put(`/api/v1/shortlist/${tutor.tutorId}`)
+          .set('Authorization', auth(student.token))
+      ).status,
+    ).toBe(404);
+    expect((await request(app).get(`/api/v1/tutors/${tutor.tutorId}/reviews`)).status).toBe(404);
   });
 
   it('lets only the owning tutor respond, and only once', async () => {

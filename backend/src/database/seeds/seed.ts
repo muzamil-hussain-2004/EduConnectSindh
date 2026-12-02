@@ -56,7 +56,6 @@ async function main() {
         passwordHash: await hashPassword(env.ADMIN_PASSWORD),
         fullName: 'Platform Admin',
         role: 'ADMIN',
-        emailVerified: true,
       },
     });
     logger.info(`Admin account ready: ${env.ADMIN_EMAIL}`);

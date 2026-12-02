@@ -54,6 +54,11 @@ async function createTutor() {
       isPublished: true,
     });
   tutor.tutorId = res.body.data.tutor.id;
+  await prisma.tutorProfile.update({
+    where: { userId: tutor.id },
+    data: { verificationStatus: 'VERIFIED' },
+  });
+  await searchCache.invalidate();
   return tutor;
 }
 

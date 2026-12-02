@@ -139,7 +139,20 @@ npm run dev                   # http://localhost:5173 (proxies /api to the backe
 
 Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. See [docs/FRONTEND.md](./docs/FRONTEND.md) for structure and flow.
 
+Backend integration tests need PostgreSQL and Redis and expect the test database to be migrated and seeded (`npm run db:migrate` and `npm run db:seed`) before `npm test`. Use a separate test database; tests create and delete records.
+
 **Frontend features:** home, tutor search with filters (URL-based; sidebar on desktop, sheet on mobile), tutor profile with reviews and request form, student/parent dashboard (requests, shortlist), tutor dashboard (incoming requests, profile editor, verification upload), admin screens (verification queue, review moderation), and live notifications via Socket.IO. Design follows the E-Tutor Figma (orange `#FF6636`, Inter) and is responsive down to 360px.
+
+Course payments are not integrated yet: students can enroll in free courses, but new enrollments in priced courses are blocked. Existing enrollments remain accessible. Easypaisa integration requires merchant approval, official credentials, and server-side payment verification.
+
+Only published profiles belonging to active, verified tutors are visible in public tutor discovery.
+
+The study assistant uses course lesson and material text. When an AI provider is configured, questions and relevant course content are sent to that provider; otherwise, the assistant uses keyword search.
+
+Email addresses are not currently verified during registration.
+
+For production requirements and known limitations, see the
+[deployment readiness checklist](./docs/DEPLOYMENT.md#production-readiness-checklist).
 
 ### Useful URLs
 
@@ -239,9 +252,11 @@ Live events: connect to Socket.IO on the same port with `auth: { token: <accessT
 
 - Passwords hashed with **argon2id**; never stored or logged in plain text.
 - Short-lived **JWT access tokens** (15 min). **Refresh tokens** are random, stored only as an HMAC hash, delivered in an `httpOnly` cookie, rotated on every use, with reuse detection.
+- Each authenticated API request checks the account's current status and role, so suspension blocks existing access tokens immediately.
 - Login, register and refresh are rate limited; login answers are identical for unknown email and wrong password.
+- Rate limits are shared through Redis. If Redis is unavailable, protected requests fail closed with HTTP 503; login, registration and refresh use separate limits.
 - Strict env validation: the app refuses to start with weak or missing secrets.
-- Identity documents (planned) are stored privately and never exposed publicly.
+- Identity documents are stored privately and are accessible only to their owner and admins.
 
 ## Workflow and conventions
 

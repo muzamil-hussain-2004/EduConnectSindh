@@ -19,7 +19,6 @@ export function toPublicUser(user: User) {
     phone: user.phone,
     role: user.role,
     status: user.status,
-    emailVerified: user.emailVerified,
     avatarUrl: avatarUrlFor(user.id, user.avatarFile),
     createdAt: user.createdAt,
   };

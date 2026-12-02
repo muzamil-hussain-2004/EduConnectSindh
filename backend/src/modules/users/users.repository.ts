@@ -15,6 +15,9 @@ export const usersRepository = {
 
   findById: (id: string) => prisma.user.findUnique({ where: { id } }),
 
+  findAuthById: (id: string) =>
+    prisma.user.findUnique({ where: { id }, select: { role: true, status: true } }),
+
   create: (data: CreateUserData) => prisma.user.create({ data }),
 
   update: (id: string, data: Prisma.UserUpdateInput) => prisma.user.update({ where: { id }, data }),

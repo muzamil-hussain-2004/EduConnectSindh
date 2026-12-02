@@ -43,7 +43,6 @@ function renderWith(routes: Parameters<typeof createMemoryRouter>[0], path: stri
           phone: null,
           role,
           status: 'ACTIVE',
-          emailVerified: false,
           createdAt: '',
         },
       }),

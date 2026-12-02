@@ -162,12 +162,12 @@ export const coursesService = {
   // Deleting a course with students would silently destroy their progress.
   async remove(userId: string, courseId: string) {
     await requireOwned(userId, courseId);
-    if ((await coursesRepository.countEnrollments(courseId)) > 0) {
+    const result = await coursesRepository.removeIfUnenrolled(courseId);
+    if (result.status === 'not_found') throw AppError.notFound('Course not found');
+    if (result.status === 'enrolled') {
       throw AppError.conflict('Students are enrolled; unpublish the course instead of deleting it');
     }
-    const files = await coursesRepository.materialsOfCourse(courseId);
-    await coursesRepository.remove(courseId);
-    await Promise.all(files.map((f) => documentStorage.remove(f.storedName)));
+    await Promise.all(result.files.map((f) => documentStorage.remove(f.storedName)));
   },
 
   async addLesson(userId: string, courseId: string, input: LessonInput) {
@@ -215,7 +215,13 @@ export const coursesService = {
       throw AppError.conflict('You are already enrolled in this course');
     }
     try {
-      await coursesRepository.createEnrollment(courseId, studentId);
+      const result = await coursesRepository.createFreeEnrollment(courseId, studentId);
+      if (result === 'not_found') throw AppError.notFound('Course not found');
+      if (result === 'payment_unavailable') {
+        throw AppError.conflict(
+          'Payments are not implemented yet, so enrollment in paid courses is unavailable',
+        );
+      }
     } catch (err) {
       // Two simultaneous clicks: the unique index rejects the second one.
       if ((err as { code?: string }).code === 'P2002') {

@@ -105,15 +105,6 @@ export function TutorFilters({
           </option>
         ))}
       </Select>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-brand-500"
-          checked={!!draft.verifiedOnly}
-          onChange={(e) => set('verifiedOnly', e.target.checked || undefined)}
-        />
-        Verified tutors only
-      </label>
       <div className="flex gap-2 pt-2">
         <Button type="submit" className="flex-1">
           Apply

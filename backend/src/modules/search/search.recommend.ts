@@ -54,6 +54,7 @@ export const recommendService = {
       const candidates = await prisma.tutorProfile.findMany({
         where: {
           isPublished: true,
+          verificationStatus: 'VERIFIED',
           user: { status: 'ACTIVE' },
           subjects: { some: { id: query.subjectId } },
           // Hard requirements: the tutor must actually be able to teach this way.

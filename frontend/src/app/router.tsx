@@ -2,51 +2,60 @@ import { createBrowserRouter } from 'react-router';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { GuestRoute, ProtectedRoute } from '@/components/layout/RouteGuards';
-import { AdminReviewsPage } from '@/pages/dashboard/AdminReviewsPage';
-import { AdminUsersPage } from '@/pages/dashboard/AdminUsersPage';
-import { AdminVerificationPage } from '@/pages/dashboard/AdminVerificationPage';
-import { CourseEditorPage } from '@/pages/dashboard/CourseEditorPage';
-import { MyCoursesPage } from '@/pages/dashboard/MyCoursesPage';
-import { MyLearningPage } from '@/pages/dashboard/MyLearningPage';
-import { MyClassesPage } from '@/pages/dashboard/MyClassesPage';
-import { TutorClassesPage } from '@/pages/dashboard/TutorClassesPage';
-import { ClassesPage } from '@/pages/ClassesPage';
-import { CourseDetailPage } from '@/pages/CourseDetailPage';
-import { CoursesPage } from '@/pages/CoursesPage';
-import { LessonPage } from '@/pages/LessonPage';
-import { NotificationsPage } from '@/pages/dashboard/NotificationsPage';
-import { OverviewPage } from '@/pages/dashboard/OverviewPage';
-import { IncomingRequestsPage, MyRequestsPage } from '@/pages/dashboard/RequestsPages';
-import { ShortlistPage } from '@/pages/dashboard/ShortlistPage';
-import { TutorProfilePage } from '@/pages/dashboard/TutorProfilePage';
-import { VerificationPage } from '@/pages/dashboard/VerificationPage';
+import { LoadingBlock } from '@/components/ui/Feedback';
 import { HomePage } from '@/pages/HomePage';
-import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { RegisterPage } from '@/pages/RegisterPage';
-import { TutorDetailPage } from '@/pages/TutorDetailPage';
-import { TutorsPage } from '@/pages/TutorsPage';
 
 export const routes = [
   {
     element: <GuestRoute />,
+    hydrateFallbackElement: <LoadingBlock />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
+      {
+        path: '/login',
+        lazy: () => import('@/pages/LoginPage').then((m) => ({ Component: m.LoginPage })),
+      },
+      {
+        path: '/register',
+        lazy: () => import('@/pages/RegisterPage').then((m) => ({ Component: m.RegisterPage })),
+      },
     ],
   },
   {
     element: <AppLayout />,
+    hydrateFallbackElement: <LoadingBlock />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/tutors', element: <TutorsPage /> },
-      { path: '/tutors/:id', element: <TutorDetailPage /> },
-      { path: '/courses', element: <CoursesPage /> },
-      { path: '/classes', element: <ClassesPage /> },
-      { path: '/courses/:id', element: <CourseDetailPage /> },
+      {
+        path: '/tutors',
+        lazy: () => import('@/pages/TutorsPage').then((m) => ({ Component: m.TutorsPage })),
+      },
+      {
+        path: '/tutors/:id',
+        lazy: () =>
+          import('@/pages/TutorDetailPage').then((m) => ({ Component: m.TutorDetailPage })),
+      },
+      {
+        path: '/courses',
+        lazy: () => import('@/pages/CoursesPage').then((m) => ({ Component: m.CoursesPage })),
+      },
+      {
+        path: '/classes',
+        lazy: () => import('@/pages/ClassesPage').then((m) => ({ Component: m.ClassesPage })),
+      },
+      {
+        path: '/courses/:id',
+        lazy: () =>
+          import('@/pages/CourseDetailPage').then((m) => ({ Component: m.CourseDetailPage })),
+      },
       {
         element: <ProtectedRoute />,
-        children: [{ path: '/courses/:id/learn/:lessonId', element: <LessonPage /> }],
+        children: [
+          {
+            path: '/courses/:id/learn/:lessonId',
+            lazy: () => import('@/pages/LessonPage').then((m) => ({ Component: m.LessonPage })),
+          },
+        ],
       },
       {
         element: <ProtectedRoute />,
@@ -55,35 +64,131 @@ export const routes = [
             path: '/dashboard',
             element: <DashboardLayout />,
             children: [
-              { index: true, element: <OverviewPage /> },
-              { path: 'notifications', element: <NotificationsPage /> },
+              {
+                index: true,
+                lazy: () =>
+                  import('@/pages/dashboard/OverviewPage').then((m) => ({
+                    Component: m.OverviewPage,
+                  })),
+              },
+              {
+                path: 'notifications',
+                lazy: () =>
+                  import('@/pages/dashboard/NotificationsPage').then((m) => ({
+                    Component: m.NotificationsPage,
+                  })),
+              },
               {
                 element: <ProtectedRoute roles={['STUDENT', 'PARENT']} />,
                 children: [
-                  { path: 'requests', element: <MyRequestsPage /> },
-                  { path: 'shortlist', element: <ShortlistPage /> },
-                  { path: 'learning', element: <MyLearningPage /> },
-                  { path: 'classes', element: <MyClassesPage /> },
+                  {
+                    path: 'requests',
+                    lazy: () =>
+                      import('@/pages/dashboard/RequestsPages').then((m) => ({
+                        Component: m.MyRequestsPage,
+                      })),
+                  },
+                  {
+                    path: 'shortlist',
+                    lazy: () =>
+                      import('@/pages/dashboard/ShortlistPage').then((m) => ({
+                        Component: m.ShortlistPage,
+                      })),
+                  },
+                  {
+                    path: 'learning',
+                    lazy: () =>
+                      import('@/pages/dashboard/MyLearningPage').then((m) => ({
+                        Component: m.MyLearningPage,
+                      })),
+                  },
+                  {
+                    path: 'classes',
+                    lazy: () =>
+                      import('@/pages/dashboard/MyClassesPage').then((m) => ({
+                        Component: m.MyClassesPage,
+                      })),
+                  },
                 ],
               },
               {
                 element: <ProtectedRoute roles={['TUTOR']} />,
                 children: [
-                  { path: 'courses', element: <MyCoursesPage /> },
-                  { path: 'live', element: <TutorClassesPage /> },
-                  { path: 'courses/new', element: <CourseEditorPage /> },
-                  { path: 'courses/:id', element: <CourseEditorPage /> },
-                  { path: 'incoming', element: <IncomingRequestsPage /> },
-                  { path: 'profile', element: <TutorProfilePage /> },
-                  { path: 'verification', element: <VerificationPage /> },
+                  {
+                    path: 'courses',
+                    lazy: () =>
+                      import('@/pages/dashboard/MyCoursesPage').then((m) => ({
+                        Component: m.MyCoursesPage,
+                      })),
+                  },
+                  {
+                    path: 'live',
+                    lazy: () =>
+                      import('@/pages/dashboard/TutorClassesPage').then((m) => ({
+                        Component: m.TutorClassesPage,
+                      })),
+                  },
+                  {
+                    path: 'courses/new',
+                    lazy: () =>
+                      import('@/pages/dashboard/CourseEditorPage').then((m) => ({
+                        Component: m.CourseEditorPage,
+                      })),
+                  },
+                  {
+                    path: 'courses/:id',
+                    lazy: () =>
+                      import('@/pages/dashboard/CourseEditorPage').then((m) => ({
+                        Component: m.CourseEditorPage,
+                      })),
+                  },
+                  {
+                    path: 'incoming',
+                    lazy: () =>
+                      import('@/pages/dashboard/RequestsPages').then((m) => ({
+                        Component: m.IncomingRequestsPage,
+                      })),
+                  },
+                  {
+                    path: 'profile',
+                    lazy: () =>
+                      import('@/pages/dashboard/TutorProfilePage').then((m) => ({
+                        Component: m.TutorProfilePage,
+                      })),
+                  },
+                  {
+                    path: 'verification',
+                    lazy: () =>
+                      import('@/pages/dashboard/VerificationPage').then((m) => ({
+                        Component: m.VerificationPage,
+                      })),
+                  },
                 ],
               },
               {
                 element: <ProtectedRoute roles={['ADMIN']} />,
                 children: [
-                  { path: 'admin/verification', element: <AdminVerificationPage /> },
-                  { path: 'admin/users', element: <AdminUsersPage /> },
-                  { path: 'admin/reviews', element: <AdminReviewsPage /> },
+                  {
+                    path: 'admin/verification',
+                    lazy: () =>
+                      import('@/pages/dashboard/AdminVerificationPage').then((m) => ({
+                        Component: m.AdminVerificationPage,
+                      })),
+                  },
+                  {
+                    path: 'admin/users',
+                    lazy: () =>
+                      import('@/pages/dashboard/AdminUsersPage').then((m) => ({
+                        Component: m.AdminUsersPage,
+                      })),
+                  },
+                  {
+                    path: 'admin/reviews',
+                    lazy: () =>
+                      import('@/pages/dashboard/AdminReviewsPage').then((m) => ({
+                        Component: m.AdminReviewsPage,
+                      })),
+                  },
                 ],
               },
             ],

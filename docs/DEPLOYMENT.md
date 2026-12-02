@@ -1,5 +1,28 @@
 # Deployment Guide (free tier)
 
+> This guide describes a demo deployment, not a production-ready configuration. Before inviting
+> real users, address the checklist below and test the actual hosting environment.
+
+## Production readiness checklist
+
+- Replace local upload storage with durable, private storage and test backup and restore. Tutor
+  identity documents and lesson materials currently live on the API server's filesystem; the
+  free-tier deployments below can lose them on restart or redeploy.
+- Configure and verify PostgreSQL, Redis, TLS, backups, monitoring and incident recovery. Redis
+  rate-limit failures reject requests rather than allowing unrestricted traffic.
+- Implement account recovery and email verification if these are required for your launch. Neither
+  is currently implemented.
+- Review Socket.IO session handling before launch: a socket authenticates when it connects, but an
+  already-connected socket is not disconnected when its user is suspended. Multiple API instances
+  also need a shared Socket.IO adapter for reliable cross-instance notifications.
+- Fix class-booking concurrency around cancellation and capacity changes: booking reads class
+  details before taking its row lock, so it can act on stale information during a concurrent edit.
+- Exercise registration, sign-in, session refresh, tutor verification, requests, courses,
+  enrollment, classes and document access in the deployed environment. Automated backend tests
+  do not replace browser end-to-end testing or load testing.
+- Paid enrollment is disabled; real payments require an approved provider and verified payment
+  processing.
+
 ```
 Browser ──► Vercel (React static files)
    │

@@ -181,6 +181,27 @@ describe('courses: authoring', () => {
     expect((await api('delete', `/courses/${id}`, tutor)).status).toBe(200);
     expect((await api('get', `/courses/${id}/manage`, tutor)).status).toBe(404);
   });
+
+  it('does not delete an enrollment when enrollment races course deletion', async () => {
+    const tutor = await createTutor();
+    const student = await register('STUDENT');
+    const { id } = await publishedCourse(tutor, 1);
+
+    const [enrolled, deleted] = await Promise.all([
+      api('post', `/courses/${id}/enroll`, student),
+      api('delete', `/courses/${id}`, tutor),
+    ]);
+
+    if (enrolled.status === 201) {
+      expect(deleted.status).toBe(409);
+      expect(
+        await prisma.enrollment.count({ where: { courseId: id, studentId: student.id } }),
+      ).toBe(1);
+    } else {
+      expect(enrolled.status).toBe(404);
+      expect(deleted.status).toBe(200);
+    }
+  });
 });
 
 describe('courses: catalogue', () => {
@@ -218,6 +239,26 @@ describe('courses: catalogue', () => {
 });
 
 describe('courses: learning', () => {
+  it('blocks new paid enrollments while keeping existing enrollments and free courses usable', async () => {
+    const tutor = await createTutor();
+    const student = await register('STUDENT');
+    const parent = await register('PARENT');
+    const { id, lessonIds } = await publishedCourse(tutor, 1, { price: 500 });
+
+    for (const actor of [student, parent]) {
+      const blocked = await api('post', `/courses/${id}/enroll`, actor);
+      expect(blocked.status).toBe(409);
+      expect(blocked.body.error.message).toMatch(/Payments are not implemented yet/);
+    }
+    expect(await prisma.enrollment.count({ where: { courseId: id } })).toBe(0);
+
+    await api('patch', `/courses/${id}`, tutor).send({ price: 0 });
+    expect((await api('post', `/courses/${id}/enroll`, student)).status).toBe(201);
+    await api('patch', `/courses/${id}`, tutor).send({ price: 500 });
+    expect((await api('get', `/courses/${id}/lessons/${lessonIds[0]}`, student)).status).toBe(200);
+    expect((await api('post', `/courses/${id}/enroll`, parent)).status).toBe(409);
+  });
+
   it('enrolls once, protects lessons and tracks progress', async () => {
     const tutor = await createTutor();
     const student = await register('STUDENT');

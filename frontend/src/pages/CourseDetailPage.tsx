@@ -139,6 +139,10 @@ export function CourseDetailPage() {
               Leave course
             </Button>
           </div>
+        ) : course.price > 0 ? (
+          <p className="mt-4 text-sm text-muted">
+            Payments are not implemented yet, so enrollment in paid courses is unavailable.
+          </p>
         ) : seeker ? (
           <Button className="mt-4 w-full" loading={enrolling} onClick={onEnroll}>
             Enroll now

@@ -37,7 +37,11 @@ export function AssistantPanel({ courseId, lessonId }: { courseId: string; lesso
       <h2 className="mb-1 flex items-center gap-2 font-semibold">
         <Bot className="h-4 w-4 text-brand-600" /> Study assistant
       </h2>
-      <p className="mb-3 text-xs text-muted">Answers come only from this course&apos;s lessons.</p>
+      <p className="mb-3 text-xs text-muted">
+        Answers use this course&apos;s lessons and materials. Your question and relevant course
+        content may be sent to a configured third-party AI provider. Without one, the assistant uses
+        keyword search.
+      </p>
 
       <div className="mb-3 max-h-80 space-y-3 overflow-y-auto">
         {turns.map((t, i) => (

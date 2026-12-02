@@ -15,8 +15,13 @@ const tutorSummarySelect = {
 
 export const shortlistRepository = {
   findTutor: (tutorProfileId: string) =>
-    prisma.tutorProfile.findUnique({
-      where: { id: tutorProfileId },
+    prisma.tutorProfile.findFirst({
+      where: {
+        id: tutorProfileId,
+        isPublished: true,
+        verificationStatus: 'VERIFIED',
+        user: { status: 'ACTIVE' },
+      },
       select: { id: true, isPublished: true, user: { select: { status: true } } },
     }),
 
@@ -31,12 +36,16 @@ export const shortlistRepository = {
   remove: (studentId: string, tutorProfileId: string) =>
     prisma.shortlistItem.deleteMany({ where: { studentId, tutorProfileId } }),
 
-  // Tutors that were unpublished or suspended since being saved are hidden.
+  // Tutors that are no longer public since being saved are hidden.
   list: (studentId: string) =>
     prisma.shortlistItem.findMany({
       where: {
         studentId,
-        tutorProfile: { isPublished: true, user: { status: 'ACTIVE' } },
+        tutorProfile: {
+          isPublished: true,
+          verificationStatus: 'VERIFIED',
+          user: { status: 'ACTIVE' },
+        },
       },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true, tutorProfile: { select: tutorSummarySelect } },

@@ -3,9 +3,9 @@ name: Backend CI
 on:
   push:
     branches: [main, develop]
-    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+    paths: ['backend/**', 'frontend/**', 'docker-compose.yml', '.github/workflows/backend-ci.yml']
   pull_request:
-    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+    paths: ['backend/**', 'frontend/**', 'docker-compose.yml', '.github/workflows/backend-ci.yml']
 
 concurrency:
   group: backend-ci-${{ github.ref }}
@@ -67,6 +67,9 @@ jobs:
       - name: Apply database migrations
         run: npx prisma migrate deploy
 
+      - name: Seed test catalogue
+        run: npm run db:seed
+
       - name: Check formatting
         run: npm run format:check
 
@@ -81,3 +84,21 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  docker-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start demo
+        run: docker compose up -d --build
+      - name: Check API health through the demo
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:5000/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Stop demo
+        if: always()
+        run: docker compose down -v

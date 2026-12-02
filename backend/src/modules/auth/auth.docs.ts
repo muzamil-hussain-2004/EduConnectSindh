@@ -24,7 +24,6 @@ export const authSchemas = {
       phone: { type: 'string', nullable: true },
       role: { type: 'string', enum: ['STUDENT', 'PARENT', 'TUTOR', 'ADMIN'] },
       status: { type: 'string', enum: ['ACTIVE', 'SUSPENDED'] },
-      emailVerified: { type: 'boolean' },
       createdAt: { type: 'string', format: 'date-time' },
     },
   },

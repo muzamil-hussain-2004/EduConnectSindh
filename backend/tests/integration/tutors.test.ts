@@ -177,7 +177,7 @@ describe('GET /api/v1/tutors/me', () => {
 });
 
 describe('GET /api/v1/tutors/:id', () => {
-  it('shows published profiles publicly and hides drafts', async () => {
+  it('shows only published, verified profiles of active tutors', async () => {
     const tutor = await register('TUTOR');
     const draft = await request(app)
       .put('/api/v1/tutors/me')
@@ -191,9 +191,18 @@ describe('GET /api/v1/tutors/:id', () => {
       .put('/api/v1/tutors/me')
       .set('Authorization', bearer(tutor.token))
       .send(profile({ isPublished: true }));
+    expect((await request(app).get(`/api/v1/tutors/${id}`)).status).toBe(404);
+
+    await prisma.tutorProfile.update({ where: { id }, data: { verificationStatus: 'VERIFIED' } });
     const visible = await request(app).get(`/api/v1/tutors/${id}`);
     expect(visible.status).toBe(200);
     expect(visible.body.data.tutor.id).toBe(id);
+
+    await prisma.user.update({
+      where: { id: (await prisma.tutorProfile.findUniqueOrThrow({ where: { id } })).userId },
+      data: { status: 'SUSPENDED' },
+    });
+    expect((await request(app).get(`/api/v1/tutors/${id}`)).status).toBe(404);
   });
 
   it('returns 400 for a malformed id and 404 for an unknown one', async () => {

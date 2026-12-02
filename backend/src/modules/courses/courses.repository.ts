@@ -61,6 +61,13 @@ const orderings: Record<ListCoursesQuery['sort'], Prisma.CourseOrderByWithRelati
   priceDesc: [{ price: 'desc' }, { id: 'asc' }],
 };
 
+async function lockCourse(tx: Prisma.TransactionClient, courseId: string) {
+  const [course] = await tx.$queryRaw<{ status: CourseStatus; price: number }[]>`
+    SELECT status, price FROM courses WHERE id = ${courseId} FOR UPDATE
+  `;
+  return course;
+}
+
 export const coursesRepository = {
   profileIdOf: async (userId: string) =>
     (await prisma.tutorProfile.findUnique({ where: { userId }, select: { id: true } }))?.id ?? null,
@@ -96,9 +103,19 @@ export const coursesRepository = {
   setStatus: (id: string, status: CourseStatus) =>
     prisma.course.update({ where: { id }, data: { status }, select: courseSelect }),
 
-  remove: (id: string) => prisma.course.delete({ where: { id } }),
-
-  countEnrollments: (courseId: string) => prisma.enrollment.count({ where: { courseId } }),
+  removeIfUnenrolled: (courseId: string) =>
+    prisma.$transaction(async (tx) => {
+      if (!(await lockCourse(tx, courseId))) return { status: 'not_found' as const };
+      if ((await tx.enrollment.count({ where: { courseId } })) > 0) {
+        return { status: 'enrolled' as const };
+      }
+      const files = await tx.lessonMaterial.findMany({
+        where: { lesson: { courseId } },
+        select: { storedName: true },
+      });
+      await tx.course.delete({ where: { id: courseId } });
+      return { status: 'deleted' as const, files };
+    }),
 
   listPublished: async (q: ListCoursesQuery) => {
     const where: Prisma.CourseWhereInput = {
@@ -186,12 +203,6 @@ export const coursesRepository = {
   deleteLesson: (lessonId: string) => prisma.lesson.delete({ where: { id: lessonId } }),
 
   // Materials (slides / handouts)
-  materialsOfCourse: (courseId: string) =>
-    prisma.lessonMaterial.findMany({
-      where: { lesson: { courseId } },
-      select: { storedName: true },
-    }),
-
   materialsOfLesson: (lessonId: string) =>
     prisma.lessonMaterial.findMany({
       where: { lessonId },
@@ -227,8 +238,14 @@ export const coursesRepository = {
       select: { id: true, createdAt: true, progress: { select: { lessonId: true } } },
     }),
 
-  createEnrollment: (courseId: string, studentId: string) =>
-    prisma.enrollment.create({ data: { courseId, studentId }, select: { id: true } }),
+  createFreeEnrollment: (courseId: string, studentId: string) =>
+    prisma.$transaction(async (tx) => {
+      const course = await lockCourse(tx, courseId);
+      if (!course || course.status !== 'PUBLISHED') return 'not_found' as const;
+      if (course.price > 0) return 'payment_unavailable' as const;
+      await tx.enrollment.create({ data: { courseId, studentId }, select: { id: true } });
+      return 'created' as const;
+    }),
 
   deleteEnrollment: async (courseId: string, studentId: string) =>
     (await prisma.enrollment.deleteMany({ where: { courseId, studentId } })).count,
