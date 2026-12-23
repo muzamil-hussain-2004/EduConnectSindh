@@ -3,24 +3,25 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { env, isProduction } from './config/env';
 import { prisma } from './config/database';
-import { logger } from './config/logger';
+import { httpLogSerializers, logger } from './config/logger';
 import { openApiSpec } from './config/swagger';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import { apiLimiter } from './middlewares/rateLimit.middleware';
 import { apiRoutes } from './routes';
 
-export function createApp() {
+export function createApp(requestLogger: Logger = logger) {
   const app = express();
 
   // Behind a proxy/load balancer in production, so rate limiting sees the real client IP.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger: requestLogger, serializers: httpLogSerializers }));
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
   app.use(compression());
