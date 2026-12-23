@@ -5,6 +5,7 @@ import { prisma } from '../../src/config/database';
 import { disconnectRedis } from '../../src/config/redis';
 import { getNotificationQueue } from '../../src/jobs/queues/notification.queue';
 import { searchCache } from '../../src/modules/search/search.cache';
+import { documentStorage } from '../../src/modules/verification/document.storage';
 
 const app = createApp();
 const prefix = `test-mat-${Date.now()}`;
@@ -99,6 +100,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  const files = await prisma.lessonMaterial.findMany({
+    where: { lesson: { course: { tutorProfile: { user: { email: { startsWith: prefix } } } } } },
+    select: { storedName: true },
+  });
+  await Promise.all(files.map((file) => documentStorage.remove(file.storedName)));
   await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });
   await searchCache.invalidate();
   await getNotificationQueue().close();
@@ -107,6 +113,39 @@ afterAll(async () => {
 });
 
 describe('lesson materials', () => {
+  it('accepts MP4 materials while keeping lesson access restrictions', async () => {
+    const student = await register('STUDENT');
+    const outsider = await register('STUDENT');
+    const mp4 = Buffer.concat([
+      Buffer.from([0, 0, 0, 20]),
+      Buffer.from('ftypisom'),
+      Buffer.alloc(4),
+      Buffer.from('mp42'),
+    ]);
+    const path = `/courses/${courseId}/lessons/${lessonId}/materials`;
+    const upload = await api('post', path, tutor).attach('file', mp4, 'video.mp4');
+    expect(upload.status).toBe(201);
+    expect(upload.body.data.material.mimeType).toBe('video/mp4');
+    const file = `${path}/${upload.body.data.material.id}/file`;
+    expect((await api('get', file, outsider)).status).toBe(403);
+    await api('post', `/courses/${courseId}/enroll`, student);
+    const read = await api('get', file, student);
+    expect(read.status).toBe(200);
+    expect(read.headers['content-type']).toContain('video/mp4');
+    expect(read.body).toEqual(mp4);
+    expect((await api('delete', `${path}/${upload.body.data.material.id}`, tutor)).status).toBe(
+      200,
+    );
+  });
+
+  it('rejects non-video materials larger than 15 MB', async () => {
+    const oversized = Buffer.concat([PNG, Buffer.alloc(15 * 1024 * 1024 + 1)]);
+    const path = `/courses/${courseId}/lessons/${lessonId}/materials`;
+    const response = await api('post', path, tutor).attach('file', oversized, 'image.png');
+    expect(response.status).toBe(413);
+    expect(response.body.error.code).toBe('FILE_TOO_LARGE');
+  });
+
   it('lets only the owner upload, and only enrolled students read', async () => {
     const student = await register('STUDENT');
     const outsider = await register('STUDENT');

@@ -34,7 +34,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     const tooLarge = err.code === 'LIMIT_FILE_SIZE';
     statusCode = tooLarge ? 413 : 400;
     code = tooLarge ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR';
-    message = tooLarge ? 'File is too large (max 5 MB)' : 'Invalid file upload';
+    message = tooLarge ? 'File exceeds the upload size limit' : 'Invalid file upload';
   }
 
   if (statusCode >= 500) {

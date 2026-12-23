@@ -18,3 +18,15 @@ export function detectFileType(buffer: Buffer): DetectedFile | null {
   }
   return null;
 }
+
+export function isMp4(buffer: Buffer): boolean {
+  if (buffer.length < 12 || buffer.toString('ascii', 4, 8) !== 'ftyp') return false;
+  const boxSize = buffer.readUInt32BE(0);
+  if (boxSize < 16 || boxSize > buffer.length) return false;
+  const brands = ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V '];
+  if (brands.includes(buffer.toString('ascii', 8, 12))) return true;
+  for (let offset = 16; offset + 4 <= boxSize; offset += 4) {
+    if (brands.includes(buffer.toString('ascii', offset, offset + 4))) return true;
+  }
+  return false;
+}

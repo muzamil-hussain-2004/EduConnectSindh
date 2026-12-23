@@ -5,9 +5,9 @@
 
 ## Production readiness checklist
 
-- Replace local upload storage with durable, private storage and test backup and restore. Tutor
-  identity documents and lesson materials currently live on the API server's filesystem; the
-  free-tier deployments below can lose them on restart or redeploy.
+- Configure Cloudinary and test access controls, retention, backup and restore before storing real
+  identity documents. Old local uploads remain on the API server's filesystem and must be preserved
+  or migrated separately; an ephemeral filesystem can lose them on redeploy.
 - Configure and verify PostgreSQL, Redis, TLS, backups, monitoring and incident recovery. Redis
   rate-limit failures reject requests rather than allowing unrestricted traffic.
 - Implement account recovery and email verification if these are required for your launch. Neither
@@ -28,11 +28,12 @@ Browser ──► Vercel (React static files)
    │
    └──────► Render (Express API + Socket.IO + BullMQ worker)
                 ├──► Neon     (PostgreSQL)
-                └──► Upstash  (Redis: cache, rate data, job queue)
+                ├──► Upstash  (Redis: cache, rate data, job queue)
+                └──► Cloudinary (uploaded files)
 ```
 
 Vercel only serves the built React files. Every API call and the WebSocket go directly from the
-browser to Render. Render talks to Neon (data) and Upstash (Redis).
+browser to Render. Render talks to Neon (data), Upstash (Redis) and Cloudinary (files).
 
 ## 1. Neon (database)
 
@@ -51,10 +52,30 @@ browser to Render. Render talks to Neon (data) and Upstash (Redis).
 
 Create a Redis database and copy the **`rediss://...`** URL (double `s` = TLS). Not the REST URL.
 
+## 2b. Cloudinary (uploaded files)
+
+Set `CLOUDINARY_URL` to the Cloudinary API environment variable in the backend's private `.env`
+locally and in the hosting provider's secret settings for deployment. Never commit or share it.
+With this variable set, new avatars, verification documents and lesson materials are uploaded as
+authenticated assets. The backend checks the existing permissions and retrieves the files; it does
+not return Cloudinary delivery URLs to clients. Avatars remain publicly accessible through the API.
+Authorized users can still save or share files they receive; these controls are not copy protection.
+
+Without `CLOUDINARY_URL`, new uploads use `UPLOAD_DIR` on the local filesystem. Existing local files
+remain there when Cloudinary is enabled; they are not automatically copied. Keep the old directory
+available until the files have been migrated and verified. Neon stores file references and metadata,
+not the file contents.
+
+Lesson materials accept PDF, JPG, PNG and text files up to 15 MB, and MP4 videos up to 50 MB.
+Uploads are buffered in backend memory and videos are downloaded to the browser before playback;
+consider streaming uploads and playback before supporting larger files or high concurrency.
+Cloudinary usage limits, costs, privacy obligations and backup requirements still apply.
+
 ## 3. Render (API)
 
 1. New → **Blueprint**, pick this GitHub repo. Render reads [render.yaml](../render.yaml).
-2. Fill the prompted variables: `DATABASE_URL` (Neon), `REDIS_URL` (Upstash), `CLIENT_URL`
+2. Fill the prompted variables: `DATABASE_URL` (Neon), `REDIS_URL` (Upstash), `CLOUDINARY_URL`,
+   `CLIENT_URL`
    (put a placeholder first, e.g. `https://example.com`).
 3. After deploy, open `https://<name>.onrender.com/health` – it should answer `ok`.
 
@@ -70,7 +91,7 @@ Render's free tier may ask for a card. A Hugging Face Docker Space is a card-fre
    `Dockerfile` and `README.md`. The Dockerfile clones this GitHub repo, builds the backend,
    runs `prisma migrate deploy` and starts the API on port 7860.
 3. Space → **Settings → Variables and secrets** → add **Secrets**: `DATABASE_URL`, `REDIS_URL`,
-   `CLIENT_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (and optionally `AI_API_KEY`,
+   `CLOUDINARY_URL`, `CLIENT_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (and optionally `AI_API_KEY`,
    `AI_BASE_URL`, `AI_MODEL`). `NODE_ENV`, `PORT` and `COOKIE_SAME_SITE` are already set in the image.
 4. The Space builds automatically (about 5 minutes). Your API URL is
    `https://<username>-educonnect-api.hf.space`; check `/health`.
@@ -103,8 +124,7 @@ This sets CORS and Socket.IO to allow only your frontend.
 
 - Render sleeps after ~15 min idle; the first request takes ~30–60 s. Ping `/health` with
   UptimeRobot every 10 min before a demo.
-- Uploaded verification documents are stored on Render's disk, which is wiped on redeploy. Fine for
-  a demo; production would use object storage (S3/R2).
+- Cloudinary's plan limits apply to uploaded files, delivery and video processing.
 - Upstash has a daily command quota; BullMQ polling uses some of it.
 - Delete the local demo accounts and use a strong admin password.
 

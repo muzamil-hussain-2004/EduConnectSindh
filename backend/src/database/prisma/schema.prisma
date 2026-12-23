@@ -265,8 +265,8 @@ model Lesson {
   @@map("lessons")
 }
 
-// Slides / handouts a tutor attaches to a lesson. Files stay private on disk; only the owner,
-// enrolled students and admins can read them. extractedText feeds the course assistant.
+// Only the owner, enrolled students and admins can read lesson materials.
+// extractedText feeds the course assistant.
 model LessonMaterial {
   id            String   @id @default(uuid())
   lessonId      String

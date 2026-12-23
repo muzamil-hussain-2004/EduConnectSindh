@@ -72,8 +72,9 @@ export const verificationService = {
     }
 
     const storedName = await documentStorage.save(file.buffer, detected.extension);
+    let created;
     try {
-      const created = await verificationRepository.createDocument({
+      created = await verificationRepository.createDocument({
         tutorProfileId: profile.id,
         type,
         storedName,
@@ -81,15 +82,15 @@ export const verificationService = {
         mimeType: detected.mimeType,
         sizeBytes: file.size,
       });
-      for (const old of replaced) {
-        await verificationRepository.deleteDocument(old.id);
-        await documentStorage.remove(old.storedName);
-      }
-      return toDocumentDto(created);
     } catch (err) {
       await documentStorage.remove(storedName);
       throw err;
     }
+    for (const old of replaced) {
+      await verificationRepository.deleteDocument(old.id);
+      await documentStorage.remove(old.storedName);
+    }
+    return toDocumentDto(created);
   },
 
   async deleteDocument(userId: string, documentId: string) {
@@ -126,7 +127,7 @@ export const verificationService = {
       throw AppError.notFound('Document not found');
     }
     return {
-      path: documentStorage.pathOf(doc.storedName),
+      storedName: doc.storedName,
       mimeType: doc.mimeType,
       originalName: doc.originalName,
     };

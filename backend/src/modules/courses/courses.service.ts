@@ -1,6 +1,7 @@
 import type { Role } from '../../database/generated/prisma/client';
+import { MAX_MATERIAL_BYTES } from '../../middlewares/upload.middleware';
 import { AppError } from '../../shared/errors/AppError';
-import { detectFileType } from '../../shared/utils/fileType';
+import { detectFileType, isMp4 } from '../../shared/utils/fileType';
 import { avatarUrlFor } from '../../shared/utils/avatar';
 import { notificationsService } from '../notifications/notifications.service';
 import { documentStorage } from '../verification/document.storage';
@@ -304,28 +305,44 @@ export const coursesService = {
     let extension: string;
     let extractedText = '';
     const detected = detectFileType(file.buffer);
+    const video = !detected && isMp4(file.buffer);
+    if (!video && file.size > MAX_MATERIAL_BYTES) {
+      throw new AppError(
+        413,
+        'Files other than MP4 videos must be at most 15 MB',
+        'FILE_TOO_LARGE',
+      );
+    }
     if (detected) {
       ({ mimeType, extension } = detected);
       if (detected.extension === 'pdf') extractedText = await extractPdfText(file.buffer);
+    } else if (video) {
+      mimeType = 'video/mp4';
+      extension = 'mp4';
     } else if (/\.(txt|md)$/i.test(file.originalname) && !file.buffer.includes(0)) {
       mimeType = 'text/plain';
       extension = 'txt';
       extractedText = clipText(file.buffer.toString('utf8'));
     } else {
       throw AppError.badRequest(
-        'Upload a PDF, image (JPG/PNG) or text file. Export PPT slides to PDF.',
+        'Upload a PDF, image (JPG/PNG), text file or MP4 video. Export PPT slides to PDF.',
       );
     }
 
     const storedName = await documentStorage.save(file.buffer, extension);
-    return coursesRepository.createMaterial({
-      lessonId,
-      originalName: file.originalname.slice(0, 200),
-      storedName,
-      mimeType,
-      sizeBytes: file.size,
-      extractedText,
-    });
+    try {
+      return await coursesRepository.createMaterial({
+        lessonId,
+        originalName: file.originalname.slice(0, 200),
+        storedName,
+        mimeType,
+        sizeBytes: file.size,
+        extractedText,
+      });
+    } catch (err) {
+      await documentStorage.remove(storedName);
+      throw err;
+    }
   },
 
   async deleteMaterial(userId: string, courseId: string, lessonId: string, materialId: string) {
@@ -336,7 +353,7 @@ export const coursesService = {
     await documentStorage.remove(material.storedName);
   },
 
-  // Students may only read: the file is streamed inline and never offered as a download.
+  // Only the course owner, enrolled students and admins may read lesson files.
   async getMaterialFile(
     user: { id: string; role: Role },
     courseId: string,
@@ -347,7 +364,7 @@ export const coursesService = {
     const material = await coursesRepository.findMaterial(lessonId, materialId);
     if (!material) throw AppError.notFound('File not found');
     return {
-      path: documentStorage.pathOf(material.storedName),
+      storedName: material.storedName,
       mimeType: material.mimeType,
       originalName: material.originalName,
     };

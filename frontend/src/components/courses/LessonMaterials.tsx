@@ -1,4 +1,4 @@
-import { FileText, Image as ImageIcon, Presentation } from 'lucide-react';
+import { FileText, Image as ImageIcon, Presentation, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { LessonMaterial } from '@/features/courses/coursesApi';
 import { cn } from '@/lib/cn';
@@ -62,6 +62,13 @@ function Viewer({
       />
     );
   }
+  if (material.mimeType === 'video/mp4') {
+    return (
+      <video controls src={url} className="mx-auto max-h-[70vh] w-full rounded-md">
+        Your browser does not support video playback.
+      </video>
+    );
+  }
   if (isText) {
     return (
       <pre className="max-h-[70vh] overflow-auto rounded-md bg-surface p-4 text-sm whitespace-pre-wrap">
@@ -82,9 +89,11 @@ function Viewer({
 const iconOf = (m: LessonMaterial) =>
   m.mimeType === 'application/pdf'
     ? Presentation
-    : m.mimeType.startsWith('image/')
-      ? ImageIcon
-      : FileText;
+    : m.mimeType === 'video/mp4'
+      ? Video
+      : m.mimeType.startsWith('image/')
+        ? ImageIcon
+        : FileText;
 
 /** Read-only slides and handouts for a lesson. */
 export function LessonMaterials({

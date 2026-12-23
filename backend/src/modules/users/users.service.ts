@@ -35,7 +35,13 @@ export const usersService = {
     }
     const previous = (await this.getById(id)).avatarFile;
     const stored = await documentStorage.save(file.buffer, type.extension);
-    const user = await usersRepository.update(id, { avatarFile: stored });
+    let user;
+    try {
+      user = await usersRepository.update(id, { avatarFile: stored });
+    } catch (err) {
+      await documentStorage.remove(stored);
+      throw err;
+    }
     if (previous) await documentStorage.remove(previous);
     await searchCache.invalidate();
     return toPublicUser(user);
@@ -53,7 +59,7 @@ export const usersService = {
     const user = await usersRepository.findById(id);
     if (!user?.avatarFile) throw AppError.notFound('No profile picture');
     return {
-      path: documentStorage.pathOf(user.avatarFile),
+      storedName: user.avatarFile,
       mimeType: user.avatarFile.endsWith('png') ? 'image/png' : 'image/jpeg',
     };
   },

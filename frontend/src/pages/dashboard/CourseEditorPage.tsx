@@ -129,8 +129,8 @@ function MaterialsEditor({ courseId, lesson }: { courseId: string; lesson: Lesso
     <div className="mt-5 space-y-2 border-t border-line pt-4">
       <p className="text-sm font-semibold">Slides &amp; materials</p>
       <p className="text-xs text-muted">
-        PDF, JPG/PNG or .txt up to 15 MB. Export PowerPoint to PDF. Only enrolled students can read
-        them, and the AI assistant answers from the text in your PDFs.
+        PDF, JPG/PNG or text up to 15 MB; MP4 video up to 50 MB. Export PowerPoint to PDF. Only
+        enrolled students can access them, and the AI assistant answers from the text in your PDFs.
       </p>
       <ul className="space-y-1">
         {lesson.materials.map((m) => (
@@ -159,7 +159,7 @@ function MaterialsEditor({ courseId, lesson }: { courseId: string; lesson: Lesso
         <input
           type="file"
           hidden
-          accept="application/pdf,image/png,image/jpeg,.txt,.md"
+          accept="application/pdf,image/png,image/jpeg,video/mp4,.txt,.md"
           disabled={isLoading}
           onChange={(e) => {
             void onPick(e.target.files?.[0]);

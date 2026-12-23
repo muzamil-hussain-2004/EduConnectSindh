@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError';
+import { documentStorage } from '../verification/document.storage';
 import { listUsersQuerySchema, userIdParamSchema } from './users.schema';
 import { usersService } from './users.service';
 
@@ -31,7 +32,7 @@ export const usersController = {
     res.type(file.mimeType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.sendFile(file.path, { dotfiles: 'allow' });
+    await documentStorage.send(file.storedName, res);
   },
 
   async changePassword(req: Request, res: Response) {

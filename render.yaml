@@ -21,5 +21,7 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      - key: CLOUDINARY_URL
+        sync: false
       - key: CLIENT_URL
         sync: false

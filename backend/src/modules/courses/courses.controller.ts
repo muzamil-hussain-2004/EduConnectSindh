@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError';
+import { documentStorage } from '../verification/document.storage';
 import {
   idParamSchema,
   lessonParamsSchema,
@@ -72,7 +73,7 @@ export const coursesController = {
     res.type(file.mimeType);
     res.setHeader('Content-Disposition', 'inline');
     res.setHeader('Cache-Control', 'private, no-store');
-    res.sendFile(file.path, { dotfiles: 'allow' });
+    await documentStorage.send(file.storedName, res);
   },
 
   async deleteLesson(req: Request, res: Response) {

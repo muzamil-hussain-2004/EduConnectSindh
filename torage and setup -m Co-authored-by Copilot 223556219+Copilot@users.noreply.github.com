@@ -1,0 +1,1184 @@
+[1mdiff --git a/README.md b/README.md[m
+[1mindex 945b7fe..dd74300 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -95,6 +95,87 @@[m [mEduConnectSindh/[m
+ [m
+ ## Getting started[m
+ [m
+[32m+[m[32m### Run the whole project with Docker, Neon and Cloudinary[m
+[32m+[m
+[32m+[m[32mThis local setup runs the frontend, API and Redis in Docker. PostgreSQL stays on Neon and new[m
+[32m+[m[32muploads go to Cloudinary.[m
+[32m+[m
+[32m+[m[32m1. Start Docker Desktop and make sure its engine is running.[m
+[32m+[m[32m2. In `backend/.env`, set `DATABASE_URL` to your Neon connection string, `CLOUDINARY_URL` to your[m
+[32m+[m[32m   Cloudinary API environment variable, and set strong `JWT_ACCESS_SECRET` and[m
+[32m+[m[32m   `JWT_REFRESH_SECRET` values. Copy `backend/.env.example` to `backend/.env` first if needed.[m
+[32m+[m[32m   Never commit or share this file.[m
+[32m+[m[32m3. From the project root, run:[m
+[32m+[m
+[32m+[m[32m   ```powershell[m
+[32m+[m[32m   docker compose -p educonnect-cloud -f docker-compose.cloud.yml up --build -d[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m4. Open <http://localhost:8080>. Check the services and the database connection with:[m
+[32m+[m
+[32m+[m[32m   ```powershell[m
+[32m+[m[32m   docker compose -p educonnect-cloud -f docker-compose.cloud.yml ps[m
+[32m+[m[32m   Invoke-RestMethod http://localhost:8080/health[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m   The health response should include `status: ok` and `database: up`. The API applies existing[m
+[32m+[m[32m   Prisma migrations to the configured Neon database on startup; review migrations before starting[m
+[32m+[m[32m   it against a database containing important data. This setup does **not** seed an admin account.[m
+[32m+[m[32m   If starter data is needed, configure a strong `ADMIN_PASSWORD` and the desired `ADMIN_EMAIL` in[m
+[32m+[m[32m   `backend/.env`, then run:[m
+[32m+[m
+[32m+[m[32m   ```powershell[m
+[32m+[m[32m   docker compose -p educonnect-cloud -f docker-compose.cloud.yml run --rm --no-deps api npm run db:seed[m
+[32m+[m[32m   ```[m
+[32m+[m
+[32m+[m[32m   Seeding changes the configured Neon database; an existing admin account's password is not reset.[m
+[32m+[m
+[32m+[m[32mTo stop the project without deleting data:[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32mdocker compose -p educonnect-cloud -f docker-compose.cloud.yml down[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mPort `8080` must be free. The cloud setup is for local development over HTTP, not production[m
+[32m+[m[32mhosting. It keeps existing files from `backend/uploads/.private` accessible via a bind mount; files[m
+[32m+[m[32mfrom the separate Docker demo volume are not automatically migrated. Cloudinary holds new files,[m
+[32m+[m[32mwhile Neon holds their metadata. Docker Desktop must be able to start containers before this works.[m
+[32m+[m[32mDocker administrators can inspect container environment variables, so do not share the output of[m
+[32m+[m[32m`docker inspect` or `docker compose config` when it contains credentials.[m
+[32m+[m
+[32m+[m[32mIf startup hangs at `redis Starting`, check Docker Desktop's engine and restart it if safe for[m
+[32m+[m[32mother Docker users. To inspect the cloud stack without deleting data, run[m
+[32m+[m[32m`docker compose -p educonnect-cloud -f docker-compose.cloud.yml ps -a`.[m
+[32m+[m
+[32m+[m[32m### Run without Docker using cloud services[m
+[32m+[m
+[32m+[m[32mInstall Node.js 20 or newer. Configure `backend/.env` with the Neon `DATABASE_URL`, Cloudinary[m
+[32m+[m[32m`CLOUDINARY_URL`, and a managed Redis `REDIS_URL` using a TLS `rediss://` TCP connection. Do not[m
+[32m+[m[32muse a Redis REST URL, and never share or commit these credentials. Redis must support the Redis[m
+[32m+[m[32mcommands used by BullMQ; check the provider's limits and pricing, since workers can issue commands[m
+[32m+[m[32meven when idle.[m
+[32m+[m
+[32m+[m[32mOn first setup, install dependencies in both `backend` and `frontend` with `npm install`. If the[m
+[32m+[m[32mNeon database has not been migrated, review the migrations and run `npm run db:deploy` from[m
+[32m+[m[32m`backend`; this changes the configured database. Seeding is optional and also changes that database.[m
+[32m+[m
+[32m+[m[32mFrom the project root, start the services in two PowerShell windows:[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32mcd backend[m
+[32m+[m[32mnpm run dev[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m```powershell[m
+[32m+[m[32mcd frontend[m
+[32m+[m[32mnpm run dev[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32mOpen <http://localhost:5173>. The API runs on port 5000; check it with[m
+[32m+[m[32m`Invoke-RestMethod http://localhost:5000/health`. This health request also passes through the[m
+[32m+[m[32mRedis-backed rate limiter. Cloudinary holds new uploads, while Neon stores application data and[m
+[32m+[m[32mfile metadata. Docker and WSL are not required for this setup.[m
+[32m+[m
+ ### Quick demo with Docker (no Node, no database setup)[m
+ [m
+ Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then from the project root:[m
+[36m@@ -103,9 +184,12 @@[m [mInstall [Docker Desktop](https://www.docker.com/products/docker-desktop/), then[m
+ docker compose up --build[m
+ ```[m
+ [m
+[31m-Open <http://localhost:8080> and log in as `admin@educonnect.local` / `ChangeMe123!`. Stop with `Ctrl+C`; `docker compose down -v` also wipes the demo data. The secrets in `docker-compose.yml` are for demos only.[m
+[32m+[m[32mThis separate demo uses local PostgreSQL and local uploads, **not Neon or Cloudinary**. Open[m
+[32m+[m[32m<http://localhost:8080> and log in as `admin@educonnect.local` / `ChangeMe123!`. Stop with[m
+[32m+[m[32m`Ctrl+C`; `docker compose down -v` also wipes the demo data. The secrets in `docker-compose.yml`[m
+[32m+[m[32mare for demos only. Do not run both Docker setups on port 8080 at once.[m
+ [m
+[31m-### Manual setup[m
+[32m+[m[32m### Manual setup with local PostgreSQL and Redis[m
+ [m
+ ### Prerequisites[m
+ [m
+[36m@@ -141,6 +225,10 @@[m [mOther scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.[m
+ [m
+ Backend integration tests need PostgreSQL and Redis and expect the test database to be migrated and seeded (`npm run db:migrate` and `npm run db:seed`) before `npm test`. Use a separate test database; tests create and delete records.[m
+ [m
+[32m+[m[32mFor Cloudinary file storage, set `CLOUDINARY_URL` in the backend's private `.env`. New uploads then[m
+[32m+[m[32muse Cloudinary; existing files on disk are not migrated automatically. See[m
+[32m+[m[32m[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#2b-cloudinary-uploaded-files) for privacy, limits and deployment details.[m
+[32m+[m
+ **Frontend features:** home, tutor search with filters (URL-based; sidebar on desktop, sheet on mobile), tutor profile with reviews and request form, student/parent dashboard (requests, shortlist), tutor dashboard (incoming requests, profile editor, verification upload), admin screens (verification queue, review moderation), and live notifications via Socket.IO. Design follows the E-Tutor Figma (orange `#FF6636`, Inter) and is responsive down to 360px.[m
+ [m
+ Course payments are not integrated yet: students can enroll in free courses, but new enrollments in priced courses are blocked. Existing enrollments remain accessible. Easypaisa integration requires merchant approval, official credentials, and server-side payment verification.[m
+[1mdiff --git a/backend/.dockerignore b/backend/.dockerignore[m
+[1mindex 726cc32..5655efa 100644[m
+[1m--- a/backend/.dockerignore[m
+[1m+++ b/backend/.dockerignore[m
+[36m@@ -3,3 +3,4 @@[m [mdist[m
+ coverage[m
+ uploads[m
+ .env[m
+[32m+[m[32m.env.*[m
+[1mdiff --git a/backend/.env.example b/backend/.env.example[m
+[1mindex a5e5eee..2d8fdc4 100644[m
+[1m--- a/backend/.env.example[m
+[1m+++ b/backend/.env.example[m
+[36m@@ -2,14 +2,17 @@[m
+ NODE_ENV=development[m
+ PORT=5000[m
+ [m
+[31m-# PostgreSQL (docker-compose uses host port 5433 to avoid clashing with a local install)[m
+[32m+[m[32m# PostgreSQL (docker-compose uses host port 5433 to avoid clashing with a local install).[m
+[32m+[m[32m# For local development, keep this local URL. For Neon, replace the whole value with[m
+[32m+[m[32m# the Neon connection string and keep sslmode=require.[m
+ POSTGRES_USER=educonnect[m
+ POSTGRES_PASSWORD=change_me[m
+ POSTGRES_DB=educonnect[m
+ POSTGRES_PORT=5433[m
+[31m-DATABASE_URL=postgresql://educonnect:change_me@localhost:5433/educonnect?schema=public[m
+[32m+[m[32mDATABASE_URL=DATABASE_URL=postgresql://educonnect:change_me@localhost:5433/educonnect?schema=public[m
+ [m
+[31m-DATABASE_URL_NEON = [m
+[32m+[m[32m# Cloudinary (required for the cloud Docker setup; never commit real credentials)[m
+[32m+[m[32m# CLOUDINARY_URL=[m
+ [m
+ # Redis[m
+ REDIS_PORT=6379[m
+[1mdiff --git a/backend/package-lock.json b/backend/package-lock.json[m
+[1mindex abb8a8c..d3427f6 100644[m
+[1m--- a/backend/package-lock.json[m
+[1m+++ b/backend/package-lock.json[m
+[36m@@ -14,6 +14,7 @@[m
+         "@prisma/client": "^7.10.1",[m
+         "argon2": "^0.45.1",[m
+         "bullmq": "^6.4.0",[m
+[32m+[m[32m        "cloudinary": "^2.12.0",[m
+         "compression": "^1.8.2",[m
+         "cookie-parser": "^1.4.7",[m
+         "cors": "^2.8.6",[m
+[36m@@ -3127,6 +3128,18 @@[m
+       "devOptional": true,[m
+       "license": "MIT"[m
+     },[m
+[32m+[m[32m    "node_modules/cloudinary": {[m
+[32m+[m[32m      "version": "2.12.0",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/cloudinary/-/cloudinary-2.12.0.tgz",[m
+[32m+[m[32m      "integrity": "sha512-YUPC+Ch0vi8nBr5/vpFb1DAh66j0nM4z3yCIY7sF8quESr46g+1CzwpW053IpCs6m+A1Vm1ac950U0AkDB0e1w==",[m
+[32m+[m[32m      "license": "MIT",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "lodash": "^4.17.23"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "engines": {[m
+[32m+[m[32m        "node": ">=9"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+     "node_modules/cluster-key-slot": {[m
+       "version": "1.1.1",[m
+       "resolved": "https://registry.npmjs.org/cluster-key-slot/-/cluster-key-slot-1.1.1.tgz",[m
+[36m@@ -5343,7 +5356,6 @@[m
+       "version": "4.18.1",[m
+       "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz",[m
+       "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==",[m
+[31m-      "devOptional": true,[m
+       "license": "MIT"[m
+     },[m
+     "node_modules/lodash.includes": {[m
+[1mdiff --git a/backend/package.json b/backend/package.json[m
+[1mindex 7424a39..acf5c5e 100644[m
+[1m--- a/backend/package.json[m
+[1m+++ b/backend/package.json[m
+[36m@@ -73,6 +73,7 @@[m
+     "@prisma/client": "^7.10.1",[m
+     "argon2": "^0.45.1",[m
+     "bullmq": "^6.4.0",[m
+[32m+[m[32m    "cloudinary": "^2.12.0",[m
+     "compression": "^1.8.2",[m
+     "cookie-parser": "^1.4.7",[m
+     "cors": "^2.8.6",[m
+[1mdiff --git a/backend/src/config/env.ts b/backend/src/config/env.ts[m
+[1mindex 723bba3..2748528 100644[m
+[1m--- a/backend/src/config/env.ts[m
+[1m+++ b/backend/src/config/env.ts[m
+[36m@@ -7,6 +7,11 @@[m [mconst envSchema = z.object({[m
+ [m
+   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),[m
+   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),[m
+[32m+[m[32m  CLOUDINARY_URL: z[m
+[32m+[m[32m    .string()[m
+[32m+[m[32m    .regex(/^cloudinary:\/\/[^:]+:[^@]+@[^/?]+/, 'Invalid CLOUDINARY_URL')[m
+[32m+[m[32m    .optional()[m
+[32m+[m[32m    .or(z.literal('').transform(() => undefined)),[m
+ [m
+   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),[m
+   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),[m
+[1mdiff --git a/backend/src/database/prisma/schema.prisma b/backend/src/database/prisma/schema.prisma[m
+[1mindex fcc8de8..7ebaba5 100644[m
+[1m--- a/backend/src/database/prisma/schema.prisma[m
+[1m+++ b/backend/src/database/prisma/schema.prisma[m
+[36m@@ -265,8 +265,8 @@[m [mmodel Lesson {[m
+   @@map("lessons")[m
+ }[m
+ [m
+[31m-// Slides / handouts a tutor attaches to a lesson. Files stay private on disk; only the owner,[m
+[31m-// enrolled students and admins can read them. extractedText feeds the course assistant.[m
+[32m+[m[32m// Only the owner, enrolled students and admins can read lesson materials.[m
+[32m+[m[32m// extractedText feeds the course assistant.[m
+ model LessonMaterial {[m
+   id            String   @id @default(uuid())[m
+   lessonId      String[m
+[1mdiff --git a/backend/src/middlewares/error.middleware.ts b/backend/src/middlewares/error.middleware.ts[m
+[1mindex 8eb5c51..8967d54 100644[m
+[1m--- a/backend/src/middlewares/error.middleware.ts[m
+[1m+++ b/backend/src/middlewares/error.middleware.ts[m
+[36m@@ -34,7 +34,7 @@[m [mexport const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {[m
+     const tooLarge = err.code === 'LIMIT_FILE_SIZE';[m
+     statusCode = tooLarge ? 413 : 400;[m
+     code = tooLarge ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR';[m
+[31m-    message = tooLarge ? 'File is too large (max 5 MB)' : 'Invalid file upload';[m
+[32m+[m[32m    message = tooLarge ? 'File exceeds the upload size limit' : 'Invalid file upload';[m
+   }[m
+ [m
+   if (statusCode >= 500) {[m
+[1mdiff --git a/backend/src/middlewares/upload.middleware.ts b/backend/src/middlewares/upload.middleware.ts[m
+[1mindex 8ab8fca..0391e09 100644[m
+[1m--- a/backend/src/middlewares/upload.middleware.ts[m
+[1m+++ b/backend/src/middlewares/upload.middleware.ts[m
+[36m@@ -4,6 +4,7 @@[m [mexport const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;[m
+ [m
+ export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;[m
+ export const MAX_MATERIAL_BYTES = 15 * 1024 * 1024;[m
+[32m+[m[32mexport const MAX_VIDEO_BYTES = 50 * 1024 * 1024;[m
+ [m
+ const memoryUpload = (fileSize: number) =>[m
+   multer({ storage: multer.memoryStorage(), limits: { fileSize, files: 1 } }).single('file');[m
+[36m@@ -11,4 +12,4 @@[m [mconst memoryUpload = (fileSize: number) =>[m
+ // Files are held in memory first so their real type can be checked before anything touches the disk.[m
+ export const uploadSingleFile = memoryUpload(MAX_UPLOAD_BYTES);[m
+ export const uploadAvatarFile = memoryUpload(MAX_AVATAR_BYTES);[m
+[31m-export const uploadMaterialFile = memoryUpload(MAX_MATERIAL_BYTES);[m
+[32m+[m[32mexport const uploadMaterialFile = memoryUpload(MAX_VIDEO_BYTES);[m
+[1mdiff --git a/backend/src/modules/courses/courses.controller.ts b/backend/src/modules/courses/courses.controller.ts[m
+[1mindex 9cfcbee..e5fc910 100644[m
+[1m--- a/backend/src/modules/courses/courses.controller.ts[m
+[1m+++ b/backend/src/modules/courses/courses.controller.ts[m
+[36m@@ -1,5 +1,6 @@[m
+ import type { Request, Response } from 'express';[m
+ import { AppError } from '../../shared/errors/AppError';[m
+[32m+[m[32mimport { documentStorage } from '../verification/document.storage';[m
+ import {[m
+   idParamSchema,[m
+   lessonParamsSchema,[m
+[36m@@ -72,7 +73,7 @@[m [mexport const coursesController = {[m
+     res.type(file.mimeType);[m
+     res.setHeader('Content-Disposition', 'inline');[m
+     res.setHeader('Cache-Control', 'private, no-store');[m
+[31m-    res.sendFile(file.path, { dotfiles: 'allow' });[m
+[32m+[m[32m    await documentStorage.send(file.storedName, res);[m
+   },[m
+ [m
+   async deleteLesson(req: Request, res: Response) {[m
+[1mdiff --git a/backend/src/modules/courses/courses.service.ts b/backend/src/modules/courses/courses.service.ts[m
+[1mindex efc3a8e..0adb511 100644[m
+[1m--- a/backend/src/modules/courses/courses.service.ts[m
+[1m+++ b/backend/src/modules/courses/courses.service.ts[m
+[36m@@ -1,6 +1,7 @@[m
+ import type { Role } from '../../database/generated/prisma/client';[m
+[32m+[m[32mimport { MAX_MATERIAL_BYTES } from '../../middlewares/upload.middleware';[m
+ import { AppError } from '../../shared/errors/AppError';[m
+[31m-import { detectFileType } from '../../shared/utils/fileType';[m
+[32m+[m[32mimport { detectFileType, isMp4 } from '../../shared/utils/fileType';[m
+ import { avatarUrlFor } from '../../shared/utils/avatar';[m
+ import { notificationsService } from '../notifications/notifications.service';[m
+ import { documentStorage } from '../verification/document.storage';[m
+[36m@@ -304,28 +305,44 @@[m [mexport const coursesService = {[m
+     let extension: string;[m
+     let extractedText = '';[m
+     const detected = detectFileType(file.buffer);[m
+[32m+[m[32m    const video = !detected && isMp4(file.buffer);[m
+[32m+[m[32m    if (!video && file.size > MAX_MATERIAL_BYTES) {[m
+[32m+[m[32m      throw new AppError([m
+[32m+[m[32m        413,[m
+[32m+[m[32m        'Files other than MP4 videos must be at most 15 MB',[m
+[32m+[m[32m        'FILE_TOO_LARGE',[m
+[32m+[m[32m      );[m
+[32m+[m[32m    }[m
+     if (detected) {[m
+       ({ mimeType, extension } = detected);[m
+       if (detected.extension === 'pdf') extractedText = await extractPdfText(file.buffer);[m
+[32m+[m[32m    } else if (video) {[m
+[32m+[m[32m      mimeType = 'video/mp4';[m
+[32m+[m[32m      extension = 'mp4';[m
+     } else if (/\.(txt|md)$/i.test(file.originalname) && !file.buffer.includes(0)) {[m
+       mimeType = 'text/plain';[m
+       extension = 'txt';[m
+       extractedText = clipText(file.buffer.toString('utf8'));[m
+     } else {[m
+       throw AppError.badRequest([m
+[31m-        'Upload a PDF, image (JPG/PNG) or text file. Export PPT slides to PDF.',[m
+[32m+[m[32m        'Upload a PDF, image (JPG/PNG), text file or MP4 video. Export PPT slides to PDF.',[m
+       );[m
+     }[m
+ [m
+     const storedName = await documentStorage.save(file.buffer, extension);[m
+[31m-    return coursesRepository.createMaterial({[m
+[31m-      lessonId,[m
+[31m-      originalName: file.originalname.slice(0, 200),[m
+[31m-      storedName,[m
+[31m-      mimeType,[m
+[31m-      sizeBytes: file.size,[m
+[31m-      extractedText,[m
+[31m-    });[m
+[32m+[m[32m    try {[m
+[32m+[m[32m      return await coursesRepository.createMaterial({[m
+[32m+[m[32m        lessonId,[m
+[32m+[m[32m        originalName: file.originalname.slice(0, 200),[m
+[32m+[m[32m        storedName,[m
+[32m+[m[32m        mimeType,[m
+[32m+[m[32m        sizeBytes: file.size,[m
+[32m+[m[32m        extractedText,[m
+[32m+[m[32m      });[m
+[32m+[m[32m    } catch (err) {[m
+[32m+[m[32m      await documentStorage.remove(storedName);[m
+[32m+[m[32m      throw err;[m
+[32m+[m[32m    }[m
+   },[m
+ [m
+   async deleteMaterial(userId: string, courseId: string, lessonId: string, materialId: string) {[m
+[36m@@ -336,7 +353,7 @@[m [mexport const coursesService = {[m
+     await documentStorage.remove(material.storedName);[m
+   },[m
+ [m
+[31m-  // Students may only read: the file is streamed inline and never offered as a download.[m
+[32m+[m[32m  // Only the course owner, enrolled students and admins may read lesson files.[m
+   async getMaterialFile([m
+     user: { id: string; role: Role },[m
+     courseId: string,[m
+[36m@@ -347,7 +364,7 @@[m [mexport const coursesService = {[m
+     const material = await coursesRepository.findMaterial(lessonId, materialId);[m
+     if (!material) throw AppError.notFound('File not found');[m
+     return {[m
+[31m-      path: documentStorage.pathOf(material.storedName),[m
+[32m+[m[32m      storedName: material.storedName,[m
+       mimeType: material.mimeType,[m
+       originalName: material.originalName,[m
+     };[m
+[1mdiff --git a/backend/src/modules/users/users.controller.ts b/backend/src/modules/users/users.controller.ts[m
+[1mindex c01bd14..7ceb251 100644[m
+[1m--- a/backend/src/modules/users/users.controller.ts[m
+[1m+++ b/backend/src/modules/users/users.controller.ts[m
+[36m@@ -1,5 +1,6 @@[m
+ import type { Request, Response } from 'express';[m
+ import { AppError } from '../../shared/errors/AppError';[m
+[32m+[m[32mimport { documentStorage } from '../verification/document.storage';[m
+ import { listUsersQuerySchema, userIdParamSchema } from './users.schema';[m
+ import { usersService } from './users.service';[m
+ [m
+[36m@@ -31,7 +32,7 @@[m [mexport const usersController = {[m
+     res.type(file.mimeType);[m
+     res.setHeader('Cache-Control', 'public, max-age=86400');[m
+     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');[m
+[31m-    res.sendFile(file.path, { dotfiles: 'allow' });[m
+[32m+[m[32m    await documentStorage.send(file.storedName, res);[m
+   },[m
+ [m
+   async changePassword(req: Request, res: Response) {[m
+[1mdiff --git a/backend/src/modules/users/users.service.ts b/backend/src/modules/users/users.service.ts[m
+[1mindex 302b6a0..33fafca 100644[m
+[1m--- a/backend/src/modules/users/users.service.ts[m
+[1m+++ b/backend/src/modules/users/users.service.ts[m
+[36m@@ -35,7 +35,13 @@[m [mexport const usersService = {[m
+     }[m
+     const previous = (await this.getById(id)).avatarFile;[m
+     const stored = await documentStorage.save(file.buffer, type.extension);[m
+[31m-    const user = await usersRepository.update(id, { avatarFile: stored });[m
+[32m+[m[32m    let user;[m
+[32m+[m[32m    try {[m
+[32m+[m[32m      user = await usersRepository.update(id, { avatarFile: stored });[m
+[32m+[m[32m    } catch (err) {[m
+[32m+[m[32m      await documentStorage.remove(stored);[m
+[32m+[m[32m      throw err;[m
+[32m+[m[32m    }[m
+     if (previous) await documentStorage.remove(previous);[m
+     await searchCache.invalidate();[m
+     return toPublicUser(user);[m
+[36m@@ -53,7 +59,7 @@[m [mexport const usersService = {[m
+     const user = await usersRepository.findById(id);[m
+     if (!user?.avatarFile) throw AppError.notFound('No profile picture');[m
+     return {[m
+[31m-      path: documentStorage.pathOf(user.avatarFile),[m
+[32m+[m[32m      storedName: user.avatarFile,[m
+       mimeType: user.avatarFile.endsWith('png') ? 'image/png' : 'image/jpeg',[m
+     };[m
+   },[m
+[1mdiff --git a/backend/src/modules/verification/document.storage.ts b/backend/src/modules/verification/document.storage.ts[m
+[1mindex 9d1e7c2..a33682e 100644[m
+[1m--- a/backend/src/modules/verification/document.storage.ts[m
+[1m+++ b/backend/src/modules/verification/document.storage.ts[m
+[36m@@ -1,23 +1,109 @@[m
+ import { randomUUID } from 'node:crypto';[m
+ import { mkdir, unlink, writeFile } from 'node:fs/promises';[m
+ import path from 'node:path';[m
+[32m+[m[32mimport { Readable } from 'node:stream';[m
+[32m+[m[32mimport { pipeline } from 'node:stream/promises';[m
+[32m+[m[32mimport type { Response } from 'express';[m
+ import { env } from '../../config/env';[m
+[32m+[m[32mimport { v2 as cloudinary } from 'cloudinary';[m
+ [m
+ const uploadRoot = () => path.resolve(process.cwd(), env.UPLOAD_DIR);[m
+[32m+[m[32mconst cloudPattern = /^cloudinary:(image|video|raw):([0-9a-f-]{36})\.(jpg|png|pdf|txt|mp4)$/;[m
+[32m+[m
+[32m+[m[32mfunction cloudAsset(storedName: string) {[m
+[32m+[m[32m  const match = cloudPattern.exec(storedName);[m
+[32m+[m[32m  if (!match) {[m
+[32m+[m[32m    if (storedName.startsWith('cloudinary:')) throw new Error('Invalid Cloudinary asset reference');[m
+[32m+[m[32m    return null;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  const [, resourceType, id, extension] = match;[m
+[32m+[m[32m  if (!env.CLOUDINARY_URL) throw new Error('CLOUDINARY_URL is required to access cloud files');[m
+[32m+[m[32m  const publicId = `educonnect/${id}${resourceType === 'raw' ? `.${extension}` : ''}`;[m
+[32m+[m[32m  return { resourceType: resourceType as 'image' | 'video' | 'raw', publicId, extension };[m
+[32m+[m[32m}[m
+ [m
+ export const documentStorage = {[m
+[31m-  // The stored name is generated here (never taken from the user), which rules out path traversal.[m
+   async save(buffer: Buffer, extension: string) {[m
+[31m-    const storedName = `${randomUUID()}.${extension}`;[m
+[32m+[m[32m    const id = randomUUID();[m
+[32m+[m[32m    if (env.CLOUDINARY_URL) {[m
+[32m+[m[32m      const resourceType =[m
+[32m+[m[32m        extension === 'mp4'[m
+[32m+[m[32m          ? 'video'[m
+[32m+[m[32m          : extension === 'jpg' || extension === 'png'[m
+[32m+[m[32m            ? 'image'[m
+[32m+[m[32m            : 'raw';[m
+[32m+[m[32m      const storedName = `cloudinary:${resourceType}:${id}.${extension}`;[m
+[32m+[m[32m      const asset = cloudAsset(storedName);[m
+[32m+[m[32m      if (!asset) throw new Error('Invalid Cloudinary asset reference');[m
+[32m+[m[32m      await new Promise<void>((resolve, reject) => {[m
+[32m+[m[32m        const stream = cloudinary.uploader.upload_stream([m
+[32m+[m[32m          {[m
+[32m+[m[32m            public_id: asset.publicId,[m
+[32m+[m[32m            resource_type: asset.resourceType,[m
+[32m+[m[32m            type: 'authenticated',[m
+[32m+[m[32m            overwrite: false,[m
+[32m+[m[32m          },[m
+[32m+[m[32m          (err, result) => {[m
+[32m+[m[32m            if (err) reject(err);[m
+[32m+[m[32m            else if (!result) reject(new Error('Cloudinary returned no upload result'));[m
+[32m+[m[32m            else resolve();[m
+[32m+[m[32m          },[m
+[32m+[m[32m        );[m
+[32m+[m[32m        stream.end(buffer);[m
+[32m+[m[32m      });[m
+[32m+[m[32m      return storedName;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    const storedName = `${id}.${extension}`;[m
+     await mkdir(uploadRoot(), { recursive: true });[m
+     await writeFile(path.join(uploadRoot(), storedName), buffer, { flag: 'wx' });[m
+     return storedName;[m
+   },[m
+ [m
+[31m-  pathOf: (storedName: string) => path.join(uploadRoot(), storedName),[m
+[32m+[m[32m  pathOf: (storedName: string) => {[m
+[32m+[m[32m    if (!/^[0-9a-f-]{36}\.(jpg|png|pdf|txt|mp4)$/.test(storedName)) {[m
+[32m+[m[32m      throw new Error('Invalid local file reference');[m
+[32m+[m[32m    }[m
+[32m+[m[32m    return path.join(uploadRoot(), storedName);[m
+[32m+[m[32m  },[m
+[32m+[m
+[32m+[m[32m  async send(storedName: string, res: Response) {[m
+[32m+[m[32m    const asset = cloudAsset(storedName);[m
+[32m+[m[32m    if (!asset) {[m
+[32m+[m[32m      await new Promise<void>((resolve, reject) => {[m
+[32m+[m[32m        res.sendFile(documentStorage.pathOf(storedName), { dotfiles: 'allow' }, (err) =>[m
+[32m+[m[32m          err ? reject(err) : resolve(),[m
+[32m+[m[32m        );[m
+[32m+[m[32m      });[m
+[32m+[m[32m      return;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    const url = cloudinary.url(asset.publicId, {[m
+[32m+[m[32m      resource_type: asset.resourceType,[m
+[32m+[m[32m      type: 'authenticated',[m
+[32m+[m[32m      sign_url: true,[m
+[32m+[m[32m      secure: true,[m
+[32m+[m[32m      ...(asset.resourceType === 'raw' ? {} : { format: asset.extension }),[m
+[32m+[m[32m    });[m
+[32m+[m[32m    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(120_000) });[m
+[32m+[m[32m    if (!response.ok || !response.body) {[m
+[32m+[m[32m      throw new Error(`Cloudinary file retrieval failed (HTTP ${response.status})`);[m
+[32m+[m[32m    }[m
+[32m+[m[32m    await pipeline(Readable.fromWeb(response.body), res);[m
+[32m+[m[32m  },[m
+ [m
+   async remove(storedName: string) {[m
+[31m-    await unlink(path.join(uploadRoot(), storedName)).catch((err: NodeJS.ErrnoException) => {[m
+[32m+[m[32m    const asset = cloudAsset(storedName);[m
+[32m+[m[32m    if (asset) {[m
+[32m+[m[32m      const result = await cloudinary.uploader.destroy(asset.publicId, {[m
+[32m+[m[32m        resource_type: asset.resourceType,[m
+[32m+[m[32m        type: 'authenticated',[m
+[32m+[m[32m        invalidate: true,[m
+[32m+[m[32m      });[m
+[32m+[m[32m      if (result.result !== 'ok' && result.result !== 'not found') {[m
+[32m+[m[32m        throw new Error('Cloudinary asset deletion failed');[m
+[32m+[m[32m      }[m
+[32m+[m[32m      return;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    await unlink(documentStorage.pathOf(storedName)).catch((err: NodeJS.ErrnoException) => {[m
+       if (err.code !== 'ENOENT') throw err;[m
+     });[m
+   },[m
+[1mdiff --git a/backend/src/modules/verification/verification.controller.ts b/backend/src/modules/verification/verification.controller.ts[m
+[1mindex 6724ce5..284b7d9 100644[m
+[1m--- a/backend/src/modules/verification/verification.controller.ts[m
+[1m+++ b/backend/src/modules/verification/verification.controller.ts[m
+[36m@@ -1,5 +1,6 @@[m
+ import type { Request, Response } from 'express';[m
+ import { AppError } from '../../shared/errors/AppError';[m
+[32m+[m[32mimport { documentStorage } from './document.storage';[m
+ import {[m
+   idParamSchema,[m
+   listRequestsQuerySchema,[m
+[36m@@ -41,8 +42,7 @@[m [mexport const verificationController = {[m
+     res.attachment(file.originalName);[m
+     res.type(file.mimeType);[m
+     res.setHeader('Cache-Control', 'private, no-store');[m
+[31m-    // The upload folder is ".private", and sendFile refuses dot-folders unless told otherwise.[m
+[31m-    res.sendFile(file.path, { dotfiles: 'allow' });[m
+[32m+[m[32m    await documentStorage.send(file.storedName, res);[m
+   },[m
+ [m
+   async listRequests(req: Request, res: Response) {[m
+[1mdiff --git a/backend/src/modules/verification/verification.service.ts b/backend/src/modules/verification/verification.service.ts[m
+[1mindex b98391b..7d9bb7e 100644[m
+[1m--- a/backend/src/modules/verification/verification.service.ts[m
+[1m+++ b/backend/src/modules/verification/verification.service.ts[m
+[36m@@ -72,8 +72,9 @@[m [mexport const verificationService = {[m
+     }[m
+ [m
+     const storedName = await documentStorage.save(file.buffer, detected.extension);[m
+[32m+[m[32m    let created;[m
+     try {[m
+[31m-      const created = await verificationRepository.createDocument({[m
+[32m+[m[32m      created = await verificationRepository.createDocument({[m
+         tutorProfileId: profile.id,[m
+         type,[m
+         storedName,[m
+[36m@@ -81,15 +82,15 @@[m [mexport const verificationService = {[m
+         mimeType: detected.mimeType,[m
+         sizeBytes: file.size,[m
+       });[m
+[31m-      for (const old of replaced) {[m
+[31m-        await verificationRepository.deleteDocument(old.id);[m
+[31m-        await documentStorage.remove(old.storedName);[m
+[31m-      }[m
+[31m-      return toDocumentDto(created);[m
+     } catch (err) {[m
+       await documentStorage.remove(storedName);[m
+       throw err;[m
+     }[m
+[32m+[m[32m    for (const old of replaced) {[m
+[32m+[m[32m      await verificationRepository.deleteDocument(old.id);[m
+[32m+[m[32m      await documentStorage.remove(old.storedName);[m
+[32m+[m[32m    }[m
+[32m+[m[32m    return toDocumentDto(created);[m
+   },[m
+ [m
+   async deleteDocument(userId: string, documentId: string) {[m
+[36m@@ -126,7 +127,7 @@[m [mexport const verificationService = {[m
+       throw AppError.notFound('Document not found');[m
+     }[m
+     return {[m
+[31m-      path: documentStorage.pathOf(doc.storedName),[m
+[32m+[m[32m      storedName: doc.storedName,[m
+       mimeType: doc.mimeType,[m
+       originalName: doc.originalName,[m
+     };[m
+[1mdiff --git a/backend/src/shared/utils/fileType.ts b/backend/src/shared/utils/fileType.ts[m
+[1mindex ec964fd..e959147 100644[m
+[1m--- a/backend/src/shared/utils/fileType.ts[m
+[1m+++ b/backend/src/shared/utils/fileType.ts[m
+[36m@@ -18,3 +18,15 @@[m [mexport function detectFileType(buffer: Buffer): DetectedFile | null {[m
+   }[m
+   return null;[m
+ }[m
+[32m+[m
+[32m+[m[32mexport function isMp4(buffer: Buffer): boolean {[m
+[32m+[m[32m  if (buffer.length < 12 || buffer.toString('ascii', 4, 8) !== 'ftyp') return false;[m
+[32m+[m[32m  const boxSize = buffer.readUInt32BE(0);[m
+[32m+[m[32m  if (boxSize < 16 || boxSize > buffer.length) return false;[m
+[32m+[m[32m  const brands = ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V '];[m
+[32m+[m[32m  if (brands.includes(buffer.toString('ascii', 8, 12))) return true;[m
+[32m+[m[32m  for (let offset = 16; offset + 4 <= boxSize; offset += 4) {[m
+[32m+[m[32m    if (brands.includes(buffer.toString('ascii', offset, offset + 4))) return true;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return false;[m
+[32m+[m[32m}[m
+[1mdiff --git a/backend/tests/integration/materials.test.ts b/backend/tests/integration/materials.test.ts[m
+[1mindex 573330f..57ed169 100644[m
+[1m--- a/backend/tests/integration/materials.test.ts[m
+[1m+++ b/backend/tests/integration/materials.test.ts[m
+[36m@@ -5,6 +5,7 @@[m [mimport { prisma } from '../../src/config/database';[m
+ import { disconnectRedis } from '../../src/config/redis';[m
+ import { getNotificationQueue } from '../../src/jobs/queues/notification.queue';[m
+ import { searchCache } from '../../src/modules/search/search.cache';[m
+[32m+[m[32mimport { documentStorage } from '../../src/modules/verification/document.storage';[m
+ [m
+ const app = createApp();[m
+ const prefix = `test-mat-${Date.now()}`;[m
+[36m@@ -99,6 +100,11 @@[m [mbeforeAll(async () => {[m
+ });[m
+ [m
+ afterAll(async () => {[m
+[32m+[m[32m  const files = await prisma.lessonMaterial.findMany({[m
+[32m+[m[32m    where: { lesson: { course: { tutorProfile: { user: { email: { startsWith: prefix } } } } } },[m
+[32m+[m[32m    select: { storedName: true },[m
+[32m+[m[32m  });[m
+[32m+[m[32m  await Promise.all(files.map((file) => documentStorage.remove(file.storedName)));[m
+   await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });[m
+   await searchCache.invalidate();[m
+   await getNotificationQueue().close();[m
+[36m@@ -107,6 +113,39 @@[m [mafterAll(async () => {[m
+ });[m
+ [m
+ describe('lesson materials', () => {[m
+[32m+[m[32m  it('accepts MP4 materials while keeping lesson access restrictions', async () => {[m
+[32m+[m[32m    const student = await register('STUDENT');[m
+[32m+[m[32m    const outsider = await register('STUDENT');[m
+[32m+[m[32m    const mp4 = Buffer.concat([[m
+[32m+[m[32m      Buffer.from([0, 0, 0, 20]),[m
+[32m+[m[32m      Buffer.from('ftypisom'),[m
+[32m+[m[32m      Buffer.alloc(4),[m
+[32m+[m[32m      Buffer.from('mp42'),[m
+[32m+[m[32m    ]);[m
+[32m+[m[32m    const path = `/courses/${courseId}/lessons/${lessonId}/materials`;[m
+[32m+[m[32m    const upload = await api('post', path, tutor).attach('file', mp4, 'video.mp4');[m
+[32m+[m[32m    expect(upload.status).toBe(201);[m
+[32m+[m[32m    expect(upload.body.data.material.mimeType).toBe('video/mp4');[m
+[32m+[m[32m    const file = `${path}/${upload.body.data.material.id}/file`;[m
+[32m+[m[32m    expect((await api('get', file, outsider)).status).toBe(403);[m
+[32m+[m[32m    await api('post', `/courses/${courseId}/enroll`, student);[m
+[32m+[m[32m    const read = await api('get', file, student);[m
+[32m+[m[32m    expect(read.status).toBe(200);[m
+[32m+[m[32m    expect(read.headers['content-type']).toContain('video/mp4');[m
+[32m+[m[32m    expect(read.body).toEqual(mp4);[m
+[32m+[m[32m    expect((await api('delete', `${path}/${upload.body.data.material.id}`, tutor)).status).toBe([m
+[32m+[m[32m      200,[m
+[32m+[m[32m    );[m
+[32m+[m[32m  });[m
+[32m+[m
+[32m+[m[32m  it('rejects non-video materials larger than 15 MB', async () => {[m
+[32m+[m[32m    const oversized = Buffer.concat([PNG, Buffer.alloc(15 * 1024 * 1024 + 1)]);[m
+[32m+[m[32m    const path = `/courses/${courseId}/lessons/${lessonId}/materials`;[m
+[32m+[m[32m    const response = await api('post', path, tutor).attach('file', oversized, 'image.png');[m
+[32m+[m[32m    expect(response.status).toBe(413);[m
+[32m+[m[32m    expect(response.body.error.code).toBe('FILE_TOO_LARGE');[m
+[32m+[m[32m  });[m
+[32m+[m
+   it('lets only the owner upload, and only enrolled students read', async () => {[m
+     const student = await register('STUDENT');[m
+     const outsider = await register('STUDENT');[m
+[1mdiff --git a/backend/tests/unit/documentStorage.test.ts b/backend/tests/unit/documentStorage.test.ts[m
+[1mnew file mode 100644[m
+[1mindex 0000000..174f067[m
+[1m--- /dev/null[m
+[1m+++ b/backend/tests/unit/documentStorage.test.ts[m
+[36m@@ -0,0 +1,77 @@[m
+[32m+[m[32mimport { Writable } from 'node:stream';[m
+[32m+[m[32mimport express from 'express';[m
+[32m+[m[32mimport request from 'supertest';[m
+[32m+[m[32mimport { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';[m
+[32m+[m
+[32m+[m[32mconst cloud = vi.hoisted(() => ({[m
+[32m+[m[32m  upload: vi.fn(),[m
+[32m+[m[32m  destroy: vi.fn(),[m
+[32m+[m[32m  url: vi.fn(),[m
+[32m+[m[32m}));[m
+[32m+[m
+[32m+[m[32mvi.mock('../../src/config/env', () => ({[m
+[32m+[m[32m  env: { CLOUDINARY_URL: 'cloudinary://key:secret@example', UPLOAD_DIR: 'uploads/.private' },[m
+[32m+[m[32m}));[m
+[32m+[m[32mvi.mock('cloudinary', () => ({[m
+[32m+[m[32m  v2: { uploader: { upload_stream: cloud.upload, destroy: cloud.destroy }, url: cloud.url },[m
+[32m+[m[32m}));[m
+[32m+[m
+[32m+[m[32mimport { documentStorage } from '../../src/modules/verification/document.storage';[m
+[32m+[m
+[32m+[m[32mbeforeEach(() => {[m
+[32m+[m[32m  cloud.upload.mockImplementation((_options, callback) => {[m
+[32m+[m[32m    const stream = new Writable({[m
+[32m+[m[32m      write(_chunk, _encoding, done) {[m
+[32m+[m[32m        done();[m
+[32m+[m[32m      },[m
+[32m+[m[32m    });[m
+[32m+[m[32m    stream.on('finish', () => callback(undefined, { ok: true }));[m
+[32m+[m[32m    return stream;[m
+[32m+[m[32m  });[m
+[32m+[m[32m  cloud.destroy.mockResolvedValue({ result: 'ok' });[m
+[32m+[m[32m  cloud.url.mockReturnValue('https://example.com/signed');[m
+[32m+[m[32m});[m
+[32m+[m
+[32m+[m[32mafterEach(() => {[m
+[32m+[m[32m  vi.clearAllMocks();[m
+[32m+[m[32m  vi.unstubAllGlobals();[m
+[32m+[m[32m});[m
+[32m+[m
+[32m+[m[32mdescribe('Cloudinary file storage', () => {[m
+[32m+[m[32m  it.each([[m
+[32m+[m[32m    ['png', 'image'],[m
+[32m+[m[32m    ['pdf', 'raw'],[m
+[32m+[m[32m    ['mp4', 'video'],[m
+[32m+[m[32m  ])('uploads %s as an authenticated %s and deletes the same asset', async (extension, type) => {[m
+[32m+[m[32m    const stored = await documentStorage.save(Buffer.from('test'), extension);[m
+[32m+[m[32m    const call = cloud.upload.mock.calls[0];[m
+[32m+[m[32m    if (!call) throw new Error('Expected an upload call');[m
+[32m+[m[32m    const options = call[0];[m
+[32m+[m[32m    expect(stored).toMatch(new RegExp(`^cloudinary:${type}:[0-9a-f-]{36}\\.${extension}$`));[m
+[32m+[m[32m    expect(options).toMatchObject({ resource_type: type, type: 'authenticated', overwrite: false });[m
+[32m+[m[32m    expect(options.public_id.endsWith(`.${extension}`)).toBe(type === 'raw');[m
+[32m+[m[32m    await documentStorage.remove(stored);[m
+[32m+[m[32m    expect(cloud.destroy).toHaveBeenCalledWith([m
+[32m+[m[32m      options.public_id,[m
+[32m+[m[32m      expect.objectContaining({ resource_type: type, type: 'authenticated' }),[m
+[32m+[m[32m    );[m
+[32m+[m[32m  });[m
+[32m+[m
+[32m+[m[32m  it('fetches signed assets on the server instead of returning the Cloudinary URL', async () => {[m
+[32m+[m[32m    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('test content')));[m
+[32m+[m[32m    const stored = await documentStorage.save(Buffer.from('test'), 'txt');[m
+[32m+[m[32m    const app = express();[m
+[32m+[m[32m    app.get('/file', async (_req, res) => {[m
+[32m+[m[32m      res.type('text/plain');[m
+[32m+[m[32m      await documentStorage.send(stored, res);[m
+[32m+[m[32m    });[m
+[32m+[m[32m    const response = await request(app).get('/file');[m
+[32m+[m[32m    expect(response.status).toBe(200);[m
+[32m+[m[32m    expect(response.text).toBe('test content');[m
+[32m+[m[32m    expect(cloud.url).toHaveBeenCalledWith([m
+[32m+[m[32m      expect.any(String),[m
+[32m+[m[32m      expect.objectContaining({ type: 'authenticated', sign_url: true, resource_type: 'raw' }),[m
+[32m+[m[32m    );[m
+[32m+[m[32m    expect(response.headers.location).toBeUndefined();[m
+[32m+[m[32m  });[m
+[32m+[m[32m});[m
+[1mdiff --git a/backend/tests/unit/fileType.test.ts b/backend/tests/unit/fileType.test.ts[m
+[1mindex eceaa7c..9f6bbb8 100644[m
+[1m--- a/backend/tests/unit/fileType.test.ts[m
+[1m+++ b/backend/tests/unit/fileType.test.ts[m
+[36m@@ -1,5 +1,5 @@[m
+ import { describe, expect, it } from 'vitest';[m
+[31m-import { detectFileType } from '../../src/shared/utils/fileType';[m
+[32m+[m[32mimport { detectFileType, isMp4 } from '../../src/shared/utils/fileType';[m
+ [m
+ describe('detectFileType', () => {[m
+   it('recognises JPEG, PNG and PDF by their first bytes', () => {[m
+[36m@@ -17,4 +17,19 @@[m [mdescribe('detectFileType', () => {[m
+     expect(detectFileType(Buffer.from('<script>alert(1)</script>'))).toBeNull();[m
+     expect(detectFileType(Buffer.alloc(0))).toBeNull();[m
+   });[m
+[32m+[m
+[32m+[m[32m  it('recognises MP4 file-type boxes and rejects incomplete or unrelated files', () => {[m
+[32m+[m[32m    const mp4 = Buffer.concat([[m
+[32m+[m[32m      Buffer.from([0, 0, 0, 20]),[m
+[32m+[m[32m      Buffer.from('ftypisom'),[m
+[32m+[m[32m      Buffer.alloc(4),[m
+[32m+[m[32m      Buffer.from('mp42'),[m
+[32m+[m[32m    ]);[m
+[32m+[m[32m    expect(isMp4(mp4)).toBe(true);[m
+[32m+[m[32m    expect(isMp4(mp4.subarray(0, 12))).toBe(false);[m
+[32m+[m[32m    expect(isMp4(Buffer.from('not a video.mp4'))).toBe(false);[m
+[32m+[m[32m    expect([m
+[32m+[m[32m      isMp4(Buffer.concat([Buffer.from([0, 0, 0, 16]), Buffer.from('ftypqt  '), Buffer.alloc(4)])),[m
+[32m+[m[32m    ).toBe(false);[m
+[32m+[m[32m  });[m
+ });[m
+[1mdiff --git a/backend/tests/unit/uploadLimits.test.ts b/backend/tests/unit/uploadLimits.test.ts[m
+[1mnew file mode 100644[m
+[1mindex 0000000..35a4784[m
+[1m--- /dev/null[m
+[1m+++ b/backend/tests/unit/uploadLimits.test.ts[m
+[36m@@ -0,0 +1,32 @@[m
+[32m+[m[32mimport express from 'express';[m
+[32m+[m[32mimport request from 'supertest';[m
+[32m+[m[32mimport { describe, expect, it } from 'vitest';[m
+[32m+[m[32mimport { MAX_VIDEO_BYTES, uploadMaterialFile } from '../../src/middlewares/upload.middleware';[m
+[32m+[m
+[32m+[m[32mdescribe('material upload size limit', () => {[m
+[32m+[m[32m  it('accepts 50 MB and rejects one byte more', async () => {[m
+[32m+[m[32m    const app = express();[m
+[32m+[m[32m    app.post('/file', uploadMaterialFile, (_req, res) => res.sendStatus(204));[m
+[32m+[m[32m    app.use([m
+[32m+[m[32m      ([m
+[32m+[m[32m        err: { code?: string },[m
+[32m+[m[32m        _req: express.Request,[m
+[32m+[m[32m        res: express.Response,[m
+[32m+[m[32m        _next: express.NextFunction,[m
+[32m+[m[32m      ) => {[m
+[32m+[m[32m        res.sendStatus(err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);[m
+[32m+[m[32m      },[m
+[32m+[m[32m    );[m
+[32m+[m[32m    expect([m
+[32m+[m[32m      (await request(app).post('/file').attach('file', Buffer.alloc(MAX_VIDEO_BYTES), 'test.mp4'))[m
+[32m+[m[32m        .status,[m
+[32m+[m[32m    ).toBe(204);[m
+[32m+[m[32m    expect([m
+[32m+[m[32m      ([m
+[32m+[m[32m        await request(app)[m
+[32m+[m[32m          .post('/file')[m
+[32m+[m[32m          .attach('file', Buffer.alloc(MAX_VIDEO_BYTES + 1), 'test.mp4')[m
+[32m+[m[32m      ).status,[m
+[32m+[m[32m    ).toBe(413);[m
+[32m+[m[32m  });[m
+[32m+[m[32m});[m
+[1mdiff --git a/backend/vitest.config.mts b/backend/vitest.config.mts[m
+[1mindex 079db62..933ea1b 100644[m
+[1m--- a/backend/vitest.config.mts[m
+[1m+++ b/backend/vitest.config.mts[m
+[36m@@ -10,6 +10,7 @@[m [mexport default defineConfig({[m
+     // Defaults let tests run on a fresh clone / CI without a .env file.[m
+     env: {[m
+       NODE_ENV: 'test',[m
+[32m+[m[32m      CLOUDINARY_URL: process.env.CLOUDINARY_URL ?? '',[m
+       DATABASE_URL:[m
+         process.env.DATABASE_URL ??[m
+         'postgresql://educonnect:change_me@localhost:5433/educonnect?schema=public',[m
+[1mdiff --git a/docker-compose.cloud.yml b/docker-compose.cloud.yml[m
+[1mnew file mode 100644[m
+[1mindex 0000000..2f7d165[m
+[1m--- /dev/null[m
+[1m+++ b/docker-compose.cloud.yml[m
+[36m@@ -0,0 +1,57 @@[m
+[32m+[m[32mservices:[m
+[32m+[m[32m  redis:[m
+[32m+[m[32m    image: redis:7-alpine[m
+[32m+[m[32m    command: ['redis-server', '--appendonly', 'yes'][m
+[32m+[m[32m    volumes:[m
+[32m+[m[32m      - redis_data:/data[m
+[32m+[m[32m    healthcheck:[m
+[32m+[m[32m      test: ['CMD', 'redis-cli', 'ping'][m
+[32m+[m[32m      interval: 5s[m
+[32m+[m[32m      timeout: 3s[m
+[32m+[m[32m      retries: 20[m
+[32m+[m
+[32m+[m[32m  api:[m
+[32m+[m[32m    build: ./backend[m
+[32m+[m[32m    env_file:[m
+[32m+[m[32m      - ./backend/.env[m
+[32m+[m[32m    environment:[m
+[32m+[m[32m      NODE_ENV: development[m
+[32m+[m[32m      PORT: 5000[m
+[32m+[m[32m      REDIS_URL: redis://redis:6379[m
+[32m+[m[32m      CLIENT_URL: http://localhost:8080[m
+[32m+[m[32m      COOKIE_SAME_SITE: lax[m
+[32m+[m[32m      UPLOAD_DIR: /app/uploads/.private[m
+[32m+[m[32m    command:[m
+[32m+[m[32m      - sh[m
+[32m+[m[32m      - -ec[m
+[32m+[m[32m      - |[m
+[32m+[m[32m        : "$${DATABASE_URL:?DATABASE_URL is required in backend/.env}"[m
+[32m+[m[32m        : "$${CLOUDINARY_URL:?CLOUDINARY_URL is required in backend/.env}"[m
+[32m+[m[32m        npx prisma migrate deploy[m
+[32m+[m[32m        exec node dist/server.js[m
+[32m+[m[32m    volumes:[m
+[32m+[m[32m      - ./backend/uploads:/app/uploads[m
+[32m+[m[32m    depends_on:[m
+[32m+[m[32m      redis:[m
+[32m+[m[32m        condition: service_healthy[m
+[32m+[m[32m    healthcheck:[m
+[32m+[m[32m      test:[m
+[32m+[m[32m        - CMD[m
+[32m+[m[32m        - node[m
+[32m+[m[32m        - -e[m
+[32m+[m[32m        - "fetch('http://127.0.0.1:5000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"[m
+[32m+[m[32m      interval: 10s[m
+[32m+[m[32m      timeout: 5s[m
+[32m+[m[32m      retries: 10[m
+[32m+[m[32m      start_period: 30s[m
+[32m+[m
+[32m+[m[32m  web:[m
+[32m+[m[32m    build: ./frontend[m
+[32m+[m[32m    ports:[m
+[32m+[m[32m      - '127.0.0.1:8080:80'[m
+[32m+[m[32m    depends_on:[m
+[32m+[m[32m      api:[m
+[32m+[m[32m        condition: service_healthy[m
+[32m+[m
+[32m+[m[32mvolumes:[m
+[32m+[m[32m  redis_data:[m
+[1mdiff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md[m
+[1mindex fa7c2ce..13650d1 100644[m
+[1m--- a/docs/ARCHITECTURE.md[m
+[1m+++ b/docs/ARCHITECTURE.md[m
+[36m@@ -10,12 +10,14 @@[m [mReact app (later)[m
+       ▼[m
+ Express API (backend/src)  ──►  PostgreSQL  (permanent data, via Prisma)[m
+       │[m
+[31m-      ├──────────────────────►  Redis       (fast temporary cache)[m
+[31m-      └──────────────────────►  uploads/    (private verification files)[m
+[32m+[m[32m      ├──────────────────────►  Redis       (cache, rate limiting, jobs)[m
+[32m+[m[32m      └──────────────────────►  Cloudinary or local uploads/ (files)[m
+ ```[m
+ [m
+ - **PostgreSQL** is the source of truth: users, profiles, requests, reviews.[m
+[31m-- **Redis** only speeds things up. If it disappears, the API still works (just slower).[m
+[32m+[m[32m- **Redis** also supports rate limiting and jobs. If it disappears, rate-limited requests fail.[m
+[32m+[m[32m- **Cloudinary**, when configured, stores new files as authenticated assets; the API enforces access[m
+[32m+[m[32m  before retrieving them. Existing local files remain on disk.[m
+ - **Prisma** is the translator: TypeScript calls in, SQL out, typed results back.[m
+ [m
+ ## 2. Folder map and each layer's job[m
+[1mdiff --git a/docs/DEPENDENCIES.md b/docs/DEPENDENCIES.md[m
+[1mindex f98e6e7..33fd0de 100644[m
+[1m--- a/docs/DEPENDENCIES.md[m
+[1m+++ b/docs/DEPENDENCIES.md[m
+[36m@@ -16,7 +16,8 @@[m [mEvery package in `backend/package.json`, why it exists, and where it is used. "R[m
+ | `cors`                                                     | Cross-origin rules                  | Lets only our React app (`CLIENT_URL`) call the API from a browser                                             |[m
+ | `express-rate-limit`                                       | Rate limiting                       | Slows brute-force and abuse (stricter on login)                                                                |[m
+ | `compression`                                              | gzip responses                      | Smaller responses, faster pages                                                                                |[m
+[31m-| `multer`                                                   | Multipart upload parser             | Reads uploaded verification files (5 MB limit)                                                                 |[m
+[32m+[m[32m| `multer`                                                   | Multipart upload parser             | Reads multipart uploads with limits for each file category                                                     |[m
+[32m+[m[32m| `cloudinary`                                               | Cloud storage SDK                   | Uploads and retrieves authenticated file assets when configured                                               |[m
+ | `pino` + `pino-http`                                       | Logging                             | Fast structured JSON logs, plus one log line per request                                                       |[m
+ | `dotenv`                                                   | `.env` loader                       | Loads secrets and settings from `.env` into `process.env` (then validated by Zod)                              |[m
+ | `swagger-ui-express`                                       | API docs page                       | Serves the interactive docs at `/api/docs`                                                                     |[m
+[1mdiff --git a/docs/DEPLOYMENT.md b/docs/DEPLOYMENT.md[m
+[1mindex 797ecfe..827dab7 100644[m
+[1m--- a/docs/DEPLOYMENT.md[m
+[1m+++ b/docs/DEPLOYMENT.md[m
+[36m@@ -5,9 +5,9 @@[m
+ [m
+ ## Production readiness checklist[m
+ [m
+[31m-- Replace local upload storage with durable, private storage and test backup and restore. Tutor[m
+[31m-  identity documents and lesson materials currently live on the API server's filesystem; the[m
+[31m-  free-tier deployments below can lose them on restart or redeploy.[m
+[32m+[m[32m- Configure Cloudinary and test access controls, retention, backup and restore before storing real[m
+[32m+[m[32m  identity documents. Old local uploads remain on the API server's filesystem and must be preserved[m
+[32m+[m[32m  or migrated separately; an ephemeral filesystem can lose them on redeploy.[m
+ - Configure and verify PostgreSQL, Redis, TLS, backups, monitoring and incident recovery. Redis[m
+   rate-limit failures reject requests rather than allowing unrestricted traffic.[m
+ - Implement account recovery and email verification if these are required for your launch. Neither[m
+[36m@@ -28,11 +28,12 @@[m [mBrowser ──► Vercel (React static files)[m
+    │[m
+    └──────► Render (Express API + Socket.IO + BullMQ worker)[m
+                 ├──► Neon     (PostgreSQL)[m
+[31m-                └──► Upstash  (Redis: cache, rate data, job queue)[m
+[32m+[m[32m                ├──► Upstash  (Redis: cache, rate data, job queue)[m
+[32m+[m[32m                └──► Cloudinary (uploaded files)[m
+ ```[m
+ [m
+ Vercel only serves the built React files. Every API call and the WebSocket go directly from the[m
+[31m-browser to Render. Render talks to Neon (data) and Upstash (Redis).[m
+[32m+[m[32mbrowser to Render. Render talks to Neon (data), Upstash (Redis) and Cloudinary (files).[m
+ [m
+ ## 1. Neon (database)[m
+ [m
+[36m@@ -51,10 +52,30 @@[m [mbrowser to Render. Render talks to Neon (data) and Upstash (Redis).[m
+ [m
+ Create a Redis database and copy the **`rediss://...`** URL (double `s` = TLS). Not the REST URL.[m
+ [m
+[32m+[m[32m## 2b. Cloudinary (uploaded files)[m
+[32m+[m
+[32m+[m[32mSet `CLOUDINARY_URL` to the Cloudinary API environment variable in the backend's private `.env`[m
+[32m+[m[32mlocally and in the hosting provider's secret settings for deployment. Never commit or share it.[m
+[32m+[m[32mWith this variable set, new avatars, verification documents and lesson materials are uploaded as[m
+[32m+[m[32mauthenticated assets. The backend checks the existing permissions and retrieves the files; it does[m
+[32m+[m[32mnot return Cloudinary delivery URLs to clients. Avatars remain publicly accessible through the API.[m
+[32m+[m[32mAuthorized users can still save or share files they receive; these controls are not copy protection.[m
+[32m+[m
+[32m+[m[32mWithout `CLOUDINARY_URL`, new uploads use `UPLOAD_DIR` on the local filesystem. Existing local files[m
+[32m+[m[32mremain there when Cloudinary is enabled; they are not automatically copied. Keep the old directory[m
+[32m+[m[32mavailable until the files have been migrated and verified. Neon stores file references and metadata,[m
+[32m+[m[32mnot the file contents.[m
+[32m+[m
+[32m+[m[32mLesson materials accept PDF, JPG, PNG and text files up to 15 MB, and MP4 videos up to 50 MB.[m
+[32m+[m[32mUploads are buffered in backend memory and videos are downloaded to the browser before playback;[m
+[32m+[m[32mconsider streaming uploads and playback before supporting larger files or high concurrency.[m
+[32m+[m[32mCloudinary usage limits, costs, privacy obligations and backup requirements still apply.[m
+[32m+[m
+ ## 3. Render (API)[m
+ [m
+ 1. New → **Blueprint**, pick this GitHub repo. Render reads [render.yaml](../render.yaml).[m
+[31m-2. Fill the prompted variables: `DATABASE_URL` (Neon), `REDIS_URL` (Upstash), `CLIENT_URL`[m
+[32m+[m[32m2. Fill the prompted variables: `DATABASE_URL` (Neon), `REDIS_URL` (Upstash), `CLOUDINARY_URL`,[m
+[32m+[m[32m   `CLIENT_URL`[m
+    (put a placeholder first, e.g. `https://example.com`).[m
+ 3. After deploy, open `https://<name>.onrender.com/health` – it should answer `ok`.[m
+ [m
+[36m@@ -70,7 +91,7 @@[m [mRender's free tier may ask for a card. A Hugging Face Docker Space is a card-fre[m
+    `Dockerfile` and `README.md`. The Dockerfile clones this GitHub repo, builds the backend,[m
+    runs `prisma migrate deploy` and starts the API on port 7860.[m
+ 3. Space → **Settings → Variables and secrets** → add **Secrets**: `DATABASE_URL`, `REDIS_URL`,[m
+[31m-   `CLIENT_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (and optionally `AI_API_KEY`,[m
+[32m+[m[32m   `CLOUDINARY_URL`, `CLIENT_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (and optionally `AI_API_KEY`,[m
+    `AI_BASE_URL`, `AI_MODEL`). `NODE_ENV`, `PORT` and `COOKIE_SAME_SITE` are already set in the image.[m
+ 4. The Space builds automatically (about 5 minutes). Your API URL is[m
+    `https://<username>-educonnect-api.hf.space`; check `/health`.[m
+[36m@@ -103,8 +124,7 @@[m [mThis sets CORS and Socket.IO to allow only your frontend.[m
+ [m
+ - Render sleeps after ~15 min idle; the first request takes ~30–60 s. Ping `/health` with[m
+   UptimeRobot every 10 min before a demo.[m
+[31m-- Uploaded verification documents are stored on Render's disk, which is wiped on redeploy. Fine for[m
+[31m-  a demo; production would use object storage (S3/R2).[m
+[32m+[m[32m- Cloudinary's plan limits apply to uploaded files, delivery and video processing.[m
+ - Upstash has a daily command quota; BullMQ polling uses some of it.[m
+ - Delete the local demo accounts and use a strong admin password.[m
+ [m
+[1mdiff --git a/frontend/.dockerignore b/frontend/.dockerignore[m
+[1mindex 9c97bbd..69e11c9 100644[m
+[1m--- a/frontend/.dockerignore[m
+[1m+++ b/frontend/.dockerignore[m
+[36m@@ -1,3 +1,4 @@[m
+ node_modules[m
+ dist[m
+ .env[m
+[32m+[m[32m.env.*[m
+[1mdiff --git a/frontend/nginx.conf b/frontend/nginx.conf[m
+[1mindex 72fa50b..8be4ca2 100644[m
+[1m--- a/frontend/nginx.conf[m
+[1m+++ b/frontend/nginx.conf[m
+[36m@@ -1,6 +1,6 @@[m
+ server {[m
+   listen 80;[m
+[31m-  client_max_body_size 20m;[m
+[32m+[m[32m  client_max_body_size 51m;[m
+ [m
+   root /usr/share/nginx/html;[m
+   index index.html;[m
+[36m@@ -10,6 +10,12 @@[m [mserver {[m
+     proxy_set_header Host $host;[m
+     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;[m
+     proxy_set_header X-Forwarded-Proto $scheme;[m
+[32m+[m[32m    proxy_read_timeout 180s;[m
+[32m+[m[32m    proxy_send_timeout 180s;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  location = /health {[m
+[32m+[m[32m    proxy_pass http://api:5000;[m
+   }[m
+ [m
+   location /socket.io/ {[m
+[1mdiff --git a/frontend/src/components/courses/LessonMaterials.test.tsx b/frontend/src/components/courses/LessonMaterials.test.tsx[m
+[1mnew file mode 100644[m
+[1mindex 0000000..c2fd62f[m
+[1m--- /dev/null[m
+[1m+++ b/frontend/src/components/courses/LessonMaterials.test.tsx[m
+[36m@@ -0,0 +1,37 @@[m
+[32m+[m[32mimport { render, waitFor } from '@testing-library/react';[m
+[32m+[m[32mimport { afterEach, expect, it, vi } from 'vitest';[m
+[32m+[m[32mimport { fetchWithReauth } from '@/services/api/fetchWithReauth';[m
+[32m+[m[32mimport { LessonMaterials } from './LessonMaterials';[m
+[32m+[m
+[32m+[m[32mvi.mock('@/services/api/fetchWithReauth', () => ({ fetchWithReauth: vi.fn() }));[m
+[32m+[m
+[32m+[m[32mafterEach(() => {[m
+[32m+[m[32m  vi.restoreAllMocks();[m
+[32m+[m[32m  vi.unstubAllGlobals();[m
+[32m+[m[32m});[m
+[32m+[m
+[32m+[m[32mit('fetches a protected MP4 and renders video controls', async () => {[m
+[32m+[m[32m  const createObjectURL = vi.fn(() => 'blob:test-video');[m
+[32m+[m[32m  const revokeObjectURL = vi.fn();[m
+[32m+[m[32m  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));[m
+[32m+[m[32m  vi.mocked(fetchWithReauth).mockResolvedValue(new Response('synthetic video'));[m
+[32m+[m
+[32m+[m[32m  const { container, unmount } = render([m
+[32m+[m[32m    <LessonMaterials[m
+[32m+[m[32m      courseId="course"[m
+[32m+[m[32m      lessonId="lesson"[m
+[32m+[m[32m      materials={[[m
+[32m+[m[32m        { id: 'video', originalName: 'lesson.mp4', mimeType: 'video/mp4', sizeBytes: 10 },[m
+[32m+[m[32m      ]}[m
+[32m+[m[32m    />,[m
+[32m+[m[32m  );[m
+[32m+[m[32m  await waitFor(() =>[m
+[32m+[m[32m    expect(container.querySelector('video')).toHaveAttribute('src', 'blob:test-video'),[m
+[32m+[m[32m  );[m
+[32m+[m[32m  expect(container.querySelector('video')).toHaveAttribute('controls');[m
+[32m+[m[32m  expect(fetchWithReauth).toHaveBeenCalledWith([m
+[32m+[m[32m    '/courses/course/lessons/lesson/materials/video/file',[m
+[32m+[m[32m  );[m
+[32m+[m[32m  unmount();[m
+[32m+[m[32m  expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-video');[m
+[32m+[m[32m});[m
+[1mdiff --git a/frontend/src/components/courses/LessonMaterials.tsx b/frontend/src/components/courses/LessonMaterials.tsx[m
+[1mindex 9a919f9..cb6ae74 100644[m
+[1m--- a/frontend/src/components/courses/LessonMaterials.tsx[m
+[1m+++ b/frontend/src/components/courses/LessonMaterials.tsx[m
+[36m@@ -1,4 +1,4 @@[m
+[31m-import { FileText, Image as ImageIcon, Presentation } from 'lucide-react';[m
+[32m+[m[32mimport { FileText, Image as ImageIcon, Presentation, Video } from 'lucide-react';[m
+ import { useEffect, useState } from 'react';[m
+ import type { LessonMaterial } from '@/features/courses/coursesApi';[m
+ import { cn } from '@/lib/cn';[m
+[36m@@ -62,6 +62,13 @@[m [mfunction Viewer({[m
+       />[m
+     );[m
+   }[m
+[32m+[m[32m  if (material.mimeType === 'video/mp4') {[m
+[32m+[m[32m    return ([m
+[32m+[m[32m      <video controls src={url} className="mx-auto max-h-[70vh] w-full rounded-md">[m
+[32m+[m[32m        Your browser does not support video playback.[m
+[32m+[m[32m      </video>[m
+[32m+[m[32m    );[m
+[32m+[m[32m  }[m
+   if (isText) {[m
+     return ([m
+       <pre className="max-h-[70vh] overflow-auto rounded-md bg-surface p-4 text-sm whitespace-pre-wrap">[m
+[36m@@ -82,9 +89,11 @@[m [mfunction Viewer({[m
+ const iconOf = (m: LessonMaterial) =>[m
+   m.mimeType === 'application/pdf'[m
+     ? Presentation[m
+[31m-    : m.mimeType.startsWith('image/')[m
+[31m-      ? ImageIcon[m
+[31m-      : FileText;[m
+[32m+[m[32m    : m.mimeType === 'video/mp4'[m
+[32m+[m[32m      ? Video[m
+[32m+[m[32m      : m.mimeType.startsWith('image/')[m
+[32m+[m[32m        ? ImageIcon[m
+[32m+[m[32m        : FileText;[m
+ [m
+ /** Read-only slides and handouts for a lesson. */[m
+ export function LessonMaterials({[m
+[1mdiff --git a/frontend/src/pages/dashboard/CourseEditorPage.tsx b/frontend/src/pages/dashboard/CourseEditorPage.tsx[m
+[1mindex 342302f..401b695 100644[m
+[1m--- a/frontend/src/pages/dashboard/CourseEditorPage.tsx[m
+[1m+++ b/frontend/src/pages/dashboard/CourseEditorPage.tsx[m
+[36m@@ -129,8 +129,8 @@[m [mfunction MaterialsEditor({ courseId, lesson }: { courseId: string; lesson: Lesso[m
+     <div className="mt-5 space-y-2 border-t border-line pt-4">[m
+       <p className="text-sm font-semibold">Slides &amp; materials</p>[m
+       <p className="text-xs text-muted">[m
+[31m-        PDF, JPG/PNG or .txt up to 15 MB. Export PowerPoint to PDF. Only enrolled students can read[m
+[31m-        them, and the AI assistant answers from the text in your PDFs.[m
+[32m+[m[32m        PDF, JPG/PNG or text up to 15 MB; MP4 video up to 50 MB. Export PowerPoint to PDF. Only[m
+[32m+[m[32m        enrolled students can access them, and the AI assistant answers from the text in your PDFs.[m
+       </p>[m
+       <ul className="space-y-1">[m
+         {lesson.materials.map((m) => ([m
+[36m@@ -159,7 +159,7 @@[m [mfunction MaterialsEditor({ courseId, lesson }: { courseId: string; lesson: Lesso[m
+         <input[m
+           type="file"[m
+           hidden[m
+[31m-          accept="application/pdf,image/png,image/jpeg,.txt,.md"[m
+[32m+[m[32m          accept="application/pdf,image/png,image/jpeg,video/mp4,.txt,.md"[m
+           disabled={isLoading}[m
+           onChange={(e) => {[m
+             void onPick(e.target.files?.[0]);[m
+[1mdiff --git a/render.yaml b/render.yaml[m
+[1mindex b5e93b4..0e0146c 100644[m
+[1m--- a/render.yaml[m
+[1m+++ b/render.yaml[m
+[36m@@ -21,5 +21,7 @@[m [mservices:[m
+         sync: false[m
+       - key: REDIS_URL[m
+         sync: false[m
+[32m+[m[32m      - key: CLOUDINARY_URL[m
+[32m+[m[32m        sync: false[m
+       - key: CLIENT_URL[m
+         sync: false[m

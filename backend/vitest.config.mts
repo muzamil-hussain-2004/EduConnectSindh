@@ -10,6 +10,7 @@ export default defineConfig({
     // Defaults let tests run on a fresh clone / CI without a .env file.
     env: {
       NODE_ENV: 'test',
+      CLOUDINARY_URL: process.env.CLOUDINARY_URL ?? '',
       DATABASE_URL:
         process.env.DATABASE_URL ??
         'postgresql://educonnect:change_me@localhost:5433/educonnect?schema=public',

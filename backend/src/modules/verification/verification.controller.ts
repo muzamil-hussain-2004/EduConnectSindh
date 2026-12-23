@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError';
+import { documentStorage } from './document.storage';
 import {
   idParamSchema,
   listRequestsQuerySchema,
@@ -41,8 +42,7 @@ export const verificationController = {
     res.attachment(file.originalName);
     res.type(file.mimeType);
     res.setHeader('Cache-Control', 'private, no-store');
-    // The upload folder is ".private", and sendFile refuses dot-folders unless told otherwise.
-    res.sendFile(file.path, { dotfiles: 'allow' });
+    await documentStorage.send(file.storedName, res);
   },
 
   async listRequests(req: Request, res: Response) {

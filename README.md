@@ -95,6 +95,87 @@ EduConnectSindh/
 
 ## Getting started
 
+### Run the whole project with Docker, Neon and Cloudinary
+
+This local setup runs the frontend, API and Redis in Docker. PostgreSQL stays on Neon and new
+uploads go to Cloudinary.
+
+1. Start Docker Desktop and make sure its engine is running.
+2. In `backend/.env`, set `DATABASE_URL` to your Neon connection string, `CLOUDINARY_URL` to your
+   Cloudinary API environment variable, and set strong `JWT_ACCESS_SECRET` and
+   `JWT_REFRESH_SECRET` values. Copy `backend/.env.example` to `backend/.env` first if needed.
+   Never commit or share this file.
+3. From the project root, run:
+
+   ```powershell
+   docker compose -p educonnect-cloud -f docker-compose.cloud.yml up --build -d
+   ```
+
+4. Open <http://localhost:8080>. Check the services and the database connection with:
+
+   ```powershell
+   docker compose -p educonnect-cloud -f docker-compose.cloud.yml ps
+   Invoke-RestMethod http://localhost:8080/health
+   ```
+
+   The health response should include `status: ok` and `database: up`. The API applies existing
+   Prisma migrations to the configured Neon database on startup; review migrations before starting
+   it against a database containing important data. This setup does **not** seed an admin account.
+   If starter data is needed, configure a strong `ADMIN_PASSWORD` and the desired `ADMIN_EMAIL` in
+   `backend/.env`, then run:
+
+   ```powershell
+   docker compose -p educonnect-cloud -f docker-compose.cloud.yml run --rm --no-deps api npm run db:seed
+   ```
+
+   Seeding changes the configured Neon database; an existing admin account's password is not reset.
+
+To stop the project without deleting data:
+
+```powershell
+docker compose -p educonnect-cloud -f docker-compose.cloud.yml down
+```
+
+Port `8080` must be free. The cloud setup is for local development over HTTP, not production
+hosting. It keeps existing files from `backend/uploads/.private` accessible via a bind mount; files
+from the separate Docker demo volume are not automatically migrated. Cloudinary holds new files,
+while Neon holds their metadata. Docker Desktop must be able to start containers before this works.
+Docker administrators can inspect container environment variables, so do not share the output of
+`docker inspect` or `docker compose config` when it contains credentials.
+
+If startup hangs at `redis Starting`, check Docker Desktop's engine and restart it if safe for
+other Docker users. To inspect the cloud stack without deleting data, run
+`docker compose -p educonnect-cloud -f docker-compose.cloud.yml ps -a`.
+
+### Run without Docker using cloud services
+
+Install Node.js 20 or newer. Configure `backend/.env` with the Neon `DATABASE_URL`, Cloudinary
+`CLOUDINARY_URL`, and a managed Redis `REDIS_URL` using a TLS `rediss://` TCP connection. Do not
+use a Redis REST URL, and never share or commit these credentials. Redis must support the Redis
+commands used by BullMQ; check the provider's limits and pricing, since workers can issue commands
+even when idle.
+
+On first setup, install dependencies in both `backend` and `frontend` with `npm install`. If the
+Neon database has not been migrated, review the migrations and run `npm run db:deploy` from
+`backend`; this changes the configured database. Seeding is optional and also changes that database.
+
+From the project root, start the services in two PowerShell windows:
+
+```powershell
+cd backend
+npm run dev
+```
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open <http://localhost:5173>. The API runs on port 5000; check it with
+`Invoke-RestMethod http://localhost:5000/health`. This health request also passes through the
+Redis-backed rate limiter. Cloudinary holds new uploads, while Neon stores application data and
+file metadata. Docker and WSL are not required for this setup.
+
 ### Quick demo with Docker (no Node, no database setup)
 
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then from the project root:
@@ -103,9 +184,12 @@ Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then 
 docker compose up --build
 ```
 
-Open <http://localhost:8080> and log in as `admin@educonnect.local` / `ChangeMe123!`. Stop with `Ctrl+C`; `docker compose down -v` also wipes the demo data. The secrets in `docker-compose.yml` are for demos only.
+This separate demo uses local PostgreSQL and local uploads, **not Neon or Cloudinary**. Open
+<http://localhost:8080> and log in as `admin@educonnect.local` / `ChangeMe123!`. Stop with
+`Ctrl+C`; `docker compose down -v` also wipes the demo data. The secrets in `docker-compose.yml`
+are for demos only. Do not run both Docker setups on port 8080 at once.
 
-### Manual setup
+### Manual setup with local PostgreSQL and Redis
 
 ### Prerequisites
 
@@ -140,6 +224,10 @@ npm run dev                   # http://localhost:5173 (proxies /api to the backe
 Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. See [docs/FRONTEND.md](./docs/FRONTEND.md) for structure and flow.
 
 Backend integration tests need PostgreSQL and Redis and expect the test database to be migrated and seeded (`npm run db:migrate` and `npm run db:seed`) before `npm test`. Use a separate test database; tests create and delete records.
+
+For Cloudinary file storage, set `CLOUDINARY_URL` in the backend's private `.env`. New uploads then
+use Cloudinary; existing files on disk are not migrated automatically. See
+[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#2b-cloudinary-uploaded-files) for privacy, limits and deployment details.
 
 **Frontend features:** home, tutor search with filters (URL-based; sidebar on desktop, sheet on mobile), tutor profile with reviews and request form, student/parent dashboard (requests, shortlist), tutor dashboard (incoming requests, profile editor, verification upload), admin screens (verification queue, review moderation), and live notifications via Socket.IO. Design follows the E-Tutor Figma (orange `#FF6636`, Inter) and is responsive down to 360px.
 

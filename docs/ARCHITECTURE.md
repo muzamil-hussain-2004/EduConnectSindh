@@ -10,12 +10,14 @@ React app (later)
       ▼
 Express API (backend/src)  ──►  PostgreSQL  (permanent data, via Prisma)
       │
-      ├──────────────────────►  Redis       (fast temporary cache)
-      └──────────────────────►  uploads/    (private verification files)
+      ├──────────────────────►  Redis       (cache, rate limiting, jobs)
+      └──────────────────────►  Cloudinary or local uploads/ (files)
 ```
 
 - **PostgreSQL** is the source of truth: users, profiles, requests, reviews.
-- **Redis** only speeds things up. If it disappears, the API still works (just slower).
+- **Redis** also supports rate limiting and jobs. If it disappears, rate-limited requests fail.
+- **Cloudinary**, when configured, stores new files as authenticated assets; the API enforces access
+  before retrieving them. Existing local files remain on disk.
 - **Prisma** is the translator: TypeScript calls in, SQL out, typed results back.
 
 ## 2. Folder map and each layer's job
