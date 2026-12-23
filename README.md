@@ -172,9 +172,10 @@ npm run dev
 ```
 
 Open <http://localhost:5173>. The API runs on port 5000; check it with
-`Invoke-RestMethod http://localhost:5000/health`. This health request also passes through the
-Redis-backed rate limiter. Cloudinary holds new uploads, while Neon stores application data and
-file metadata. Docker and WSL are not required for this setup.
+`Invoke-RestMethod http://localhost:5000/health`. This checks the database without using the
+Redis-backed rate limiter; it does not check Redis. Other routes still use rate limiting.
+Cloudinary holds new uploads, while Neon stores application data and file metadata. Docker and WSL
+are not required for this setup.
 
 ### Quick demo with Docker (no Node, no database setup)
 

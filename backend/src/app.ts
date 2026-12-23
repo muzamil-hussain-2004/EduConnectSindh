@@ -25,7 +25,10 @@ export function createApp(requestLogger: Logger = logger) {
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
   app.use(compression());
-  app.use(apiLimiter);
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && req.path === '/health') return next();
+    return apiLimiter(req, res, next);
+  });
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
